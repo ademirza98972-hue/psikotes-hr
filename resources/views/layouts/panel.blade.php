@@ -29,28 +29,44 @@
         }
         .material-symbols-outlined { font-variation-settings: 'wght' 300; }
 
-        /* Sidebar: putih di atas konten abu muda, item lega, teks non-aktif lembut, aktif hijau + ikon terisi */
+        /* Sidebar: putih di atas konten abu muda; grup per alur kerja dipisah garis tipis;
+           item aktif = latar hijau lembut + garis kiri + ikon terisi */
+        .sb-grup + .sb-grup { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid #f1f1f3; }
+        .sb-label {
+            height: 1.5rem; display: flex; align-items: center; padding: 0 .75rem; margin-bottom: .125rem;
+            font-size: .6875rem; font-weight: 600; letter-spacing: .04em; color: #a1a1aa;
+            white-space: nowrap; transition: opacity .15s, height .2s, margin .2s;
+        }
         .sb-item {
             position: relative; display: flex; align-items: center; gap: .75rem;
-            height: 2.5rem; padding: 0 .75rem; border-radius: .625rem;
+            height: 2.25rem; padding: 0 .75rem; border-radius: .5rem;
             font-size: .875rem; font-weight: 450; color: #52525b;
-            white-space: nowrap; overflow: hidden; transition: background .15s, color .15s;
+            white-space: nowrap; transition: background .15s, color .15s;
         }
         .sb-item .material-symbols-outlined {
-            font-size: 20px; flex-shrink: 0; color: #71717a;
+            font-size: 20px; flex-shrink: 0; color: #8b8b94;
             font-variation-settings: 'wght' 400, 'FILL' 0; transition: color .15s, font-variation-settings .15s;
         }
         .sb-item:hover { background: #f4f4f5; color: var(--foreground); }
         .sb-item:hover .material-symbols-outlined { color: var(--foreground); }
         .sb-item.active { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); font-weight: 600; }
+        .sb-item.active::before { content: ''; position: absolute; left: -.75rem; top: .5rem; bottom: .5rem; width: 3px; border-radius: 0 3px 3px 0; background: var(--primary); }
         .sb-item.active .material-symbols-outlined { color: var(--primary); font-variation-settings: 'wght' 500, 'FILL' 1; }
         .sb-item:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-        .sb-label { height: 1.75rem; display: flex; align-items: center; padding: 0 .75rem; font-size: .6875rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #a1a1aa; white-space: nowrap; transition: opacity .15s, margin .2s; }
+        .sb-badge {
+            margin-left: auto; display: flex; height: 1.25rem; min-width: 1.25rem; align-items: center; justify-content: center;
+            border-radius: 9999px; padding: 0 .375rem; background: #f4f4f5; color: #71717a;
+            font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+        }
+        .sb-badge-perhatian { background: #fef3c7; color: #b45309; }
+        .sb-titik { display: none; position: absolute; top: .375rem; right: .625rem; width: .5rem; height: .5rem; border-radius: 9999px; background: #f59e0b; box-shadow: 0 0 0 2px #fff; }
 
         @media (min-width: 1024px) {
-            aside.collapsed .sb-label { margin-top: -1.75rem; opacity: 0; }
+            aside.collapsed .sb-label { height: 0; margin: 0; opacity: 0; overflow: hidden; }
             aside.collapsed .sb-item { justify-content: center; padding: 0; }
-            aside.collapsed .sb-item > :not(.material-symbols-outlined) { display: none; }
+            aside.collapsed .sb-item > :not(.material-symbols-outlined):not(.sb-titik) { display: none; }
+            aside.collapsed .sb-item .sb-titik { display: block; }
+            aside.collapsed .sb-item.active::before { left: -.75rem; }
             aside.collapsed .sb-user > :not(:first-child) { display: none; }
             aside.collapsed .sb-user { justify-content: center; padding: 0; }
         }
@@ -102,20 +118,26 @@
             </a>
         </div>
 
-        <nav class="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3 pt-2">
+        <nav class="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3 pt-1" aria-label="Menu utama">
             @foreach ($menu as $grup => $items)
                 @continue (empty($items))
-                <div class="mb-5 last:mb-0">
-                    <p class="sb-label mb-1">{{ $grup }}</p>
-                    <div class="grid gap-1">
+                <div class="sb-grup">
+                    <p class="sb-label">{{ $grup }}</p>
+                    <div class="grid gap-0.5">
                         @foreach ($items as $item)
-                            @php [$rute, $pola, $ikon, $label] = $item; $badge = $item[4] ?? 0; @endphp
-                            <a href="{{ route($rute) }}" title="{{ $label }}" class="sb-item {{ request()->routeIs($pola) ? 'active' : '' }}"
-                               @if (request()->routeIs($pola)) aria-current="page" @endif>
+                            @php
+                                [$rute, $pola, $ikon, $label] = $item;
+                                [$jumlah, $nada, $arti] = [$item[4] ?? 0, $item[5] ?? 'netral', $item[6] ?? ''];
+                                $aktif = request()->routeIs($pola);
+                                $judul = $label . ($jumlah ? " · {$jumlah} {$arti}" : '');
+                            @endphp
+                            <a href="{{ route($rute) }}" title="{{ $judul }}" class="sb-item {{ $aktif ? 'active' : '' }}" @if ($aktif) aria-current="page" @endif>
                                 <span class="material-symbols-outlined">{{ $ikon }}</span>
                                 <span class="truncate">{{ $label }}</span>
-                                @if ($badge > 0)
-                                    <span class="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/10 px-1.5 text-[11px] font-semibold tabular-nums text-primary">{{ $badge }}</span>
+                                @if ($jumlah > 0)
+                                    <span class="sb-badge {{ $nada === 'perhatian' ? 'sb-badge-perhatian' : '' }}">{{ $jumlah > 99 ? '99+' : $jumlah }}</span>
+                                    @if ($nada === 'perhatian')<span class="sb-titik" aria-hidden="true"></span>@endif
+                                    <span class="sr-only">{{ $jumlah }} {{ $arti }}</span>
                                 @endif
                             </a>
                         @endforeach

@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #37 — Profil Saya: admin/staff dapat pesan "berhasil" padahal data diri tidak tersimpan, tanggal lahir masa depan diterima
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-10-17 |
+| File | `resources/views/profil/index.blade.php` (tulis ulang x-ui), `app/Http/Controllers/ProfilController.php`, `app/Http/Requests/PerbaruiProfilRequest.php`, test baru `tests/Feature/ProfilHalamanTest.php` |
+| Masalah | (1) Akun `custom` (admin/staff) melihat form Tanggal Lahir + No. HP; submit → flash "Data diri berhasil diperbarui." padahal tidak ada baris yang diubah. (2) `tanggal_lahir` besok diterima → umur negatif untuk norma IST. (3) Teks halaman bilang "hanya No. HP yang dapat diubah" padahal tanggal lahir juga. |
+| Akar | `perbarui()` hanya punya cabang karyawan/kandidat tanpa `else`, lalu selalu redirect `sukses`. Rule `tanggal_lahir` hanya `nullable|date`. |
+| Fix | Controller memilih `$profil` per tipe akun; tanpa profil → flash `error`, tidak `sukses`. View hanya merender form bila profil ada. Rule `before_or_equal:today` + pesan Indonesia. `tanggal_lahir` kosong tidak menimpa nilai lama (`filled`). |
+| Verifikasi | `ProfilHalamanTest` 3 test / 21 assertion: PUT admin → `error`, bukan `sukses`; tanggal besok → error `tanggal_lahir`; kandidat simpan No. HP tersimpan. Suite penuh 68/68. Browser: desktop 1024 + mobile 375 dicek. |
+| Pelajaran | Handler update multi-tipe akun wajib punya cabang "tidak ada yang bisa diubah"; jangan flash sukses di luar cabang yang benar-benar menulis. |
+| Log Keyword | `profil.perbarui`, `Data diri berhasil diperbarui`, `tidak memiliki data diri` |
+| Deploy | Tanpa migrasi. `npm run build`. |
+
+---
+
 ### Fix #36 — Departemen & Peran: nama yang ada di Data Terhapus → 500, departemen yang masih dipakai karyawan bisa dihapus
 
 | Field | Detail |

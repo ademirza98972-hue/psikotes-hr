@@ -1,379 +1,334 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kraepelin</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            font-family: 'Work Sans', sans-serif;
-            background: #f1f5f9;
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
+@extends('layouts.peserta', ['judulHalaman' => 'Pengerjaan Kraepelin', 'modeFokus' => true])
 
-        /* HEADER */
-        .header {
-            background: #00843D;
-            color: white;
-            padding: 10px 20px;
-            display: grid;
-            grid-template-columns: 1fr auto 1fr;
-            align-items: center;
-            flex-shrink: 0;
-        }
-        .header-left { }
-        .header-center {
-            text-align: center;
-            font-size: 14px;
-            font-weight: 700;
-        }
-        .header-right {
-            text-align: right;
-        }
-        .header-title { font-weight: 700; font-size: 14px; }
-        .header-sub { font-size: 11px; opacity: 0.75; margin-top: 1px; }
-        .header-timer {
-            font-size: 22px;
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-            line-height: 1;
-        }
-        .header-timer-label {
-            font-size: 10px;
-            opacity: 0.7;
-            margin-top: 2px;
-        }
-
-        /* PROGRESS BAR */
-        .progress-bar-wrap {
-            height: 6px;
-            background: #e2e8f0;
-            flex-shrink: 0;
-        }
-        .progress-bar-fill {
-            height: 100%;
-            background: #00843D;
-            transition: width 0.3s;
-        }
-
-        /* GRID AREA */
-        .grid-area {
-            flex: 1;
-            overflow-y: auto;
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
-            padding: 20px 20px 320px 20px;
-        }
-        .grid-column {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-        }
-        .cell {
-            width: 52px;
-            height: 52px;
-            border-radius: 10px;
-            border: 2px solid #cbd5e1;
-            background: white;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 22px;
-            font-weight: 700;
-            color: #1e293b;
-            transition: all 0.15s;
-        }
-        .cell.aktif {
-            background: #fef08a;
-            border-color: #f59e0b;
-            transform: scale(1.08);
-        }
-
-        /* NUMPAD */
-        .numpad-wrap {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            background: white;
-            border-top: 1px solid #e2e8f0;
-            padding: 12px 20px 16px;
-            box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
-        }
-        .numpad-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-            max-width: 280px;
-            margin: 0 auto;
-        }
-        .numpad-btn {
-            height: 60px;
-            border-radius: 12px;
-            border: 2px solid #e2e8f0;
-            background: #f8fafc;
-            font-size: 22px;
-            font-weight: 700;
-            color: #1e293b;
-            cursor: pointer;
-            transition: all 0.1s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .numpad-btn:active { transform: scale(0.93); background: #e2e8f0; }
-        .numpad-btn.del { background: #fee2e2; border-color: #fca5a5; color: #ef4444; }
-        .numpad-btn.del:active { background: #fca5a5; }
-        .numpad-btn.wide { grid-column: span 2; }
-    </style>
-</head>
-<body>
-
-{{-- State data untuk AJAX column swap --}}
-<div id="k-state" style="display:none"
+@section('content')
+{{-- State kolom aktif. submit AJAX membaca elemen ini dari respons untuk mengganti kolom tanpa reload. --}}
+<div id="k-state" hidden
      data-angka='@json($angka)'
      data-kolom-ke="{{ $kolomAktif['nomor'] }}"
      data-kolom-selesai="{{ $kolomSelesai }}"
      data-total-kolom="{{ $totalKolom }}"
+     data-per-kolom="{{ $adaTimerPerKolom ? '1' : '0' }}"
+     data-detik-per-kolom="{{ $detikPerKolom ?? 60 }}"
      data-sisa-per="{{ $sisaDetikPerKolom ?? $detikPerKolom }}"
-     data-sisa-total="{{ $sisaDetikKeseluruhan ?? 0 }}"></div>
+     data-sisa-total="{{ $sisaDetikKeseluruhan ?? 0 }}"
+     data-kolom-berikut="{{ $kolomBerikut['nomor'] ?? '' }}"
+     data-angka-berikut='@json($kolomBerikut['angka'] ?? null)'></div>
 
-{{-- HEADER --}}
-<div class="header">
-    <div class="header-left">
-        <div class="header-title">Kraepelin (KRP)</div>
-        <div class="header-sub">{{ $nama_sesi }}</div>
-    </div>
-    <div class="header-center">
-        Kolom {{ $kolomSelesai + 1 }} dari {{ $totalKolom }}
-    </div>
-    <div class="header-right">
-        <div class="header-timer" id="timer-display">
-            @php
-                $menitSisa = floor($sisaDetikKeseluruhan ?? 0 / 60);
-                $detikSisaDisplay = ($sisaDetikKeseluruhan ?? 0) % 60;
-            @endphp
+<div class="mx-auto grid max-w-5xl grid-cols-1 items-start gap-5 pb-64 lg:grid-cols-[minmax(0,1fr)_17rem] lg:pb-0">
+
+    <div class="min-w-0 space-y-4">
+        {{-- STATUS --}}
+        <div class="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <x-ui.badge variant="outline" class="font-mono">{{ $kodeGrid ?? 'KRP' }}</x-ui.badge>
+                        <p class="truncate text-sm font-semibold">Tes Kraepelin</p>
+                    </div>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        <span id="k-label-kolom">Kolom {{ $kolomSelesai + 1 }} dari {{ $totalKolom }}</span>
+                        @if ($adaTimerPerKolom) · sisa total <span id="k-total" class="font-mono tabular-nums">--:--</span> @endif
+                    </p>
+                </div>
+                <div id="k-pil-waktu" role="timer" class="flex items-center gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-1.5 transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">timer</span>
+                    <div class="leading-none">
+                        <p class="text-[10px] font-medium uppercase tracking-wider opacity-70">{{ $adaTimerPerKolom ? 'Waktu kolom ini' : 'Sisa waktu' }}</p>
+                        <p id="k-waktu" class="mt-1 font-mono text-lg font-semibold tabular-nums">--:--</p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 border-t border-border px-4 py-2.5 sm:px-5">
+                <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                    <div id="k-progres" class="h-full rounded-full bg-primary transition-all duration-300" style="width: {{ $totalKolom ? round($kolomSelesai / $totalKolom * 100) : 0 }}%"></div>
+                </div>
+                <p class="shrink-0 text-xs tabular-nums text-muted-foreground"><span id="k-selesai" class="font-semibold text-foreground">{{ $kolomSelesai }}</span> / {{ $totalKolom }} kolom</p>
+            </div>
             @if ($adaTimerPerKolom)
-                {{ gmdate('i:s', $detikPerKolom) }}
-            @else
-                {{ str_pad($menitSisa, 2, '0', STR_PAD_LEFT) }}:{{ str_pad($detikSisaDisplay, 2, '0', STR_PAD_LEFT) }}
+                <div class="h-1 bg-muted"><div id="k-bar-kolom" class="h-full bg-primary transition-[width] duration-1000 ease-linear" style="width:100%"></div></div>
             @endif
         </div>
-        <div class="header-timer-label">
-            @if ($adaTimerPerKolom) Per Kolom @else Keseluruhan @endif
+
+        {{-- KOLOM ANGKA --}}
+        <div class="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+            <div class="flex items-center justify-between gap-3 border-b border-border px-5 py-2.5 text-xs text-muted-foreground">
+                <span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">arrow_upward</span>Kerjakan dari bawah ke atas</span>
+                <span class="flex items-center gap-1.5"><span class="size-3 rounded-sm border-2 border-amber-400 bg-amber-100"></span>Pasangan aktif</span>
+            </div>
+            <div id="grid-area" class="relative h-[calc(100vh-27rem)] min-h-64 select-none overflow-y-auto lg:h-[calc(100vh-17rem)]">
+                <div id="k-kolom" class="relative mx-auto my-6" aria-live="polite"></div>
+            </div>
         </div>
     </div>
-</div>
 
-{{-- PROGRESS BAR --}}
-<div class="progress-bar-wrap">
-    <div class="progress-bar-fill"
-         style="width: {{ $totalKolom > 0 ? round($kolomSelesai / $totalKolom * 100) : 0 }}%">
-    </div>
-</div>
-
-{{-- GRID ANGKA --}}
-<div class="grid-area" id="grid-area">
-    <div class="grid-column" id="grid-column">
-        {{-- Render dari atas ke bawah: angka[n-1] ... angka[0] --}}
-        @for ($i = count($angka) - 1; $i >= 0; $i--)
-            <div class="cell" id="cell-{{ $i }}">{{ $angka[$i] }}</div>
-        @endfor
-    </div>
+    {{-- NUMPAD: kanan di desktop, menempel di bawah pada layar kecil --}}
+    <aside class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card p-3 shadow-[0_-4px_16px_rgb(0_0_0/0.06)] lg:sticky lg:top-0 lg:z-auto lg:rounded-xl lg:border lg:p-4 lg:shadow-sm">
+        <p class="mb-3 hidden text-sm font-semibold lg:block">Ketik jawaban</p>
+        <div id="k-numpad" class="mx-auto grid max-w-72 grid-cols-3 gap-2">
+            @foreach ([7, 8, 9, 4, 5, 6, 1, 2, 3] as $d)
+                <button type="button" data-digit="{{ $d }}" class="h-12 rounded-lg border border-border bg-background text-xl font-semibold tabular-nums shadow-xs transition active:scale-95 active:bg-accent lg:h-14">{{ $d }}</button>
+            @endforeach
+            <button type="button" data-hapus @disabled($adaTimerPerKolom) title="{{ $adaTimerPerKolom ? 'Tidak bisa menghapus saat waktu per kolom berjalan' : 'Hapus jawaban terakhir' }}"
+                    class="flex h-12 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground transition active:scale-95 disabled:opacity-40 lg:h-14">
+                <span class="material-symbols-outlined">backspace</span><span class="sr-only">Hapus</span>
+            </button>
+            <button type="button" data-digit="0" class="col-span-2 h-12 rounded-lg border border-border bg-background text-xl font-semibold tabular-nums shadow-xs transition active:scale-95 active:bg-accent lg:h-14">0</button>
+        </div>
+        <p class="mt-3 hidden text-center text-xs text-muted-foreground lg:block">
+            Bisa juga memakai tombol angka di keyboard{{ $adaTimerPerKolom ? '' : ' dan Backspace' }}.
+        </p>
+    </aside>
 </div>
 
 {{-- FORM TERSEMBUNYI --}}
-<form method="POST"
-      action="{{ route('peserta.tes.simpanKolomGrid', $sesiId) }}"
-      id="form-kraepelin">
+<form method="POST" action="{{ route('peserta.tes.simpanKolomGrid', $sesiId) }}" id="form-kraepelin" hidden>
     @csrf
     <input type="hidden" name="alat_tes_id" value="{{ $alatTesId }}">
     <input type="hidden" name="kolom_ke" value="{{ $kolomAktif['nomor'] }}">
-    @foreach ($angka as $i => $val)
-        <input type="hidden" name="angka[{{ $i }}]" value="{{ $val }}">
-    @endforeach
-    @for ($i = 0; $i < count($angka) - 1; $i++)
-        <input type="hidden" name="jawaban[{{ $i }}]"
-               id="jawaban-{{ $i }}" value="">
-    @endfor
 </form>
 
-{{-- NUMPAD --}}
-<div class="numpad-wrap">
-    <div class="numpad-grid">
-        <button type="button" class="numpad-btn" onclick="numpadClick(7)">7</button>
-        <button type="button" class="numpad-btn" onclick="numpadClick(8)">8</button>
-        <button type="button" class="numpad-btn" onclick="numpadClick(9)">9</button>
-        <button type="button" class="numpad-btn" onclick="numpadClick(4)">4</button>
-        <button type="button" class="numpad-btn" onclick="numpadClick(5)">5</button>
-        <button type="button" class="numpad-btn" onclick="numpadClick(6)">6</button>
-        <button type="button" class="numpad-btn" onclick="numpadClick(1)">1</button>
-        <button type="button" class="numpad-btn" onclick="numpadClick(2)">2</button>
-        <button type="button" class="numpad-btn" onclick="numpadClick(3)">3</button>
-        <button type="button" class="numpad-btn wide" onclick="numpadClick(0)">0</button>
-        @if ($adaTimerPerKolom)
-        <button type="button" class="numpad-btn del"
-                style="opacity:0.3; cursor:not-allowed;" disabled>←</button>
-        @else
-        <button type="button" class="numpad-btn del"
-                onclick="numpadBack()">←</button>
-        @endif
-    </div>
-</div>
-
 <script>
-// let (bukan const) karena diupdate setiap ganti kolom via AJAX
-let angka = @json($angka);
-const adaTimerPerKolom = @json($adaTimerPerKolom);
-const detikPerKolom    = @json($detikPerKolom ?? 60);
-const sisaDetikPerKolom       = @json($sisaDetikPerKolom ?? $detikPerKolom);
-const sisaDetikKeseluruhan    = @json($sisaDetikKeseluruhan ?? 0);
-const FORM_ACTION = document.getElementById('form-kraepelin').action;
+(function () {
+    // Halaman ini bisa dimuat lewat body-swap (tetap layar penuh), jadi bersihkan instance lama dulu
+    if (window._kraepelinTeardown) window._kraepelinTeardown();
 
-let currentIndex  = 0;
-let timerInterval = null;
-
-function updateHighlight() {
-    var rows = angka.length - 1;
-    for (var i = 0; i < angka.length; i++) {
-        var el = document.getElementById('cell-' + i);
-        if (el) el.classList.remove('aktif');
-    }
-    if (currentIndex < rows) {
-        var elB = document.getElementById('cell-' + currentIndex);
-        var elA = document.getElementById('cell-' + (currentIndex + 1));
-        if (elB) elB.classList.add('aktif');
-        if (elA) elA.classList.add('aktif');
-    }
-}
-
-function scrollToActive() {
-    var el        = document.getElementById('cell-' + currentIndex);
-    var container = document.getElementById('grid-area');
-    if (!el || !container) return;
-    var targetScroll = el.offsetTop - container.offsetTop - container.clientHeight / 2 + el.offsetHeight / 2;
-    container.scrollTo({ top: Math.max(0, targetScroll), behavior: 'smooth' });
-}
-
-function numpadClick(digit) {
-    var rows = angka.length - 1;
-    if (currentIndex >= rows) return;
-    var input = document.getElementById('jawaban-' + currentIndex);
-    if (input) input.value = digit;
-    currentIndex++;
-    if (currentIndex >= rows) { submitForm(); return; }
-    updateHighlight();
-    scrollToActive();
-}
-
-function numpadBack() {
-    if (currentIndex <= 0) return;
-    currentIndex--;
-    var input = document.getElementById('jawaban-' + currentIndex);
-    if (input) input.value = '';
-    updateHighlight();
-    scrollToActive();
-}
-
-function startTimerWith(sisaPer, sisaTotal) {
-    var display = document.getElementById('timer-display');
-    if (!display) return;
-    var sisa = adaTimerPerKolom ? sisaPer : sisaTotal;
-    timerInterval = setInterval(function () {
-        sisa--;
-        display.textContent = String(Math.floor(sisa / 60)).padStart(2, '0') + ':' + String(sisa % 60).padStart(2, '0');
-        if (sisa <= 0) { clearInterval(timerInterval); submitForm(); }
-    }, 1000);
-}
-
-function updateGrid(newAngka) {
-    var col = document.getElementById('grid-column');
-    col.innerHTML = '';
-    for (var i = newAngka.length - 1; i >= 0; i--) {
-        var div = document.createElement('div');
-        div.className = 'cell';
-        div.id = 'cell-' + i;
-        div.textContent = newAngka[i];
-        col.appendChild(div);
-    }
-}
-
-function rebuildFormInputs(newAngka, newKolomKe) {
+    var TINGGI = 48, JARAK = 8;
+    var state = document.getElementById('k-state');
     var form = document.getElementById('form-kraepelin');
-    form.querySelector('[name=kolom_ke]').value = newKolomKe;
-    form.querySelectorAll('[name^="angka["], [name^="jawaban["]').forEach(function (el) { el.remove(); });
-    newAngka.forEach(function (val, i) {
-        var inp = document.createElement('input');
-        inp.type = 'hidden'; inp.name = 'angka[' + i + ']'; inp.value = val;
-        form.appendChild(inp);
-    });
-    for (var i = 0; i < newAngka.length - 1; i++) {
-        var inp = document.createElement('input');
-        inp.type = 'hidden'; inp.name = 'jawaban[' + i + ']'; inp.id = 'jawaban-' + i; inp.value = '';
-        form.appendChild(inp);
+    var area = document.getElementById('grid-area');
+    var wadah = document.getElementById('k-kolom');
+    var adaTimerPerKolom = state.dataset.perKolom === '1';
+    var detikPerKolom = parseInt(state.dataset.detikPerKolom, 10);
+
+    var angka, idx, kolomKe, selesai, totalKolom, sisaPer, sisaTotal, interval = null;
+    // Kolom berganti di browser tanpa menunggu server; jawaban kolom lama dikirim lewat antrean berurutan.
+    // Selama itu ketikan tetap diterima (dulu dibuang ~1 detik setiap ganti kolom).
+    var berikut = null, antrean = Promise.resolve(), tertunda = 0, menunggu = false, urlSelesai = null;
+
+    // Kelas dasar + kelas status, diganti utuh setiap kali status berubah
+    var KELAS_ANGKA = 'absolute left-0 flex size-12 items-center justify-center rounded-lg border-2 text-2xl font-bold tabular-nums transition-colors duration-100 ';
+    var KELAS_HASIL = 'absolute flex h-7 min-w-7 items-center justify-center rounded-md px-1 text-base font-bold tabular-nums transition-colors duration-100 ';
+    var KELAS_PIL = 'flex items-center gap-2.5 rounded-lg border px-3 py-1.5 transition-colors ';
+    var KELAS_BAR = 'h-full transition-[width] duration-1000 ease-linear ';
+
+    function dua(n) { return String(Math.max(0, n)).padStart(2, '0'); }
+    function mmss(s) { return dua(Math.floor(s / 60)) + ':' + dua(s % 60); }
+
+    function bacaBerikut(st) {
+        berikut = st.dataset.kolomBerikut ? { kolom: st.dataset.kolomBerikut, angka: JSON.parse(st.dataset.angkaBerikut) } : null;
     }
-}
 
-function submitForm() {
-    clearInterval(timerInterval);
-    var form = document.getElementById('form-kraepelin');
-    var fd   = new FormData(form);
+    function tampilkanKolom(angkaBaru, kolomBaru) {
+        angka = angkaBaru;
+        kolomKe = String(kolomBaru);
+        idx = 0;
 
-    fetch(FORM_ACTION, { method: 'POST', body: fd, credentials: 'same-origin', redirect: 'follow' })
-        .then(function (res) { return res.text().then(function (html) { return { html: html, url: res.url }; }); })
-        .then(function (data) {
-            var doc   = new DOMParser().parseFromString(data.html, 'text/html');
-            var state = doc.getElementById('k-state');
-            if (!state) { window.location.href = data.url; return; } // tes selesai
+        form.querySelector('[name=kolom_ke]').value = kolomKe;
+        form.querySelectorAll('[name^="jawaban["]').forEach(function (el) { el.remove(); });
+        // angka tidak dikirim: server menilai dari soal di DB
+        for (var i = 0; i < angka.length - 1; i++) {
+            form.insertAdjacentHTML('beforeend', '<input type="hidden" name="jawaban[' + i + ']" id="jawaban-' + i + '" value="">');
+        }
 
-            var newAngka     = JSON.parse(state.dataset.angka);
-            var newKolomKe   = state.dataset.kolomKe;
-            var newSelesai   = parseInt(state.dataset.kolomSelesai);
-            var newTotal     = parseInt(state.dataset.totalKolom);
-            var newSisaPer   = parseInt(state.dataset.sisaPer);
-            var newSisaTotal = parseInt(state.dataset.sisaTotal);
+        document.getElementById('k-label-kolom').textContent = 'Kolom ' + Math.min(selesai + 1, totalKolom) + ' dari ' + totalKolom;
+        document.getElementById('k-selesai').textContent = selesai;
+        document.getElementById('k-progres').style.width = (totalKolom ? Math.round(selesai / totalKolom * 100) : 0) + '%';
 
-            angka = newAngka;
-            updateGrid(newAngka);
-            rebuildFormInputs(newAngka, newKolomKe);
+        gambar();
+        tandai();
+        tampilWaktu();
+        setTimeout(gulir, 30);
+    }
 
-            document.querySelector('.header-center').textContent = 'Kolom ' + (newSelesai + 1) + ' dari ' + newTotal;
-            document.querySelector('.progress-bar-fill').style.width = (newTotal > 0 ? Math.round(newSelesai / newTotal * 100) : 0) + '%';
+    function muatDariServer(st) {
+        selesai = parseInt(st.dataset.kolomSelesai, 10);
+        totalKolom = parseInt(st.dataset.totalKolom, 10);
+        sisaPer = parseInt(st.dataset.sisaPer, 10);
+        sisaTotal = parseInt(st.dataset.sisaTotal, 10);
+        bacaBerikut(st);
+        tampilkanKolom(JSON.parse(st.dataset.angka), st.dataset.kolomKe);
+    }
 
-            currentIndex = 0;
-            updateHighlight();
-            setTimeout(scrollToActive, 80);
-            startTimerWith(newSisaPer, newSisaTotal);
-        })
-        .catch(function () { form.submit(); }); // fallback jika fetch gagal
-}
+    // Kolom digambar dari atas: angka terakhir di atas, angka[0] paling bawah.
+    // Jawaban pasangan i (angka[i] + angka[i+1]) ditaruh di samping kanan, di antara kedua angka.
+    function gambar() {
+        var n = angka.length, html = '';
+        for (var r = 0; r < n; r++) {
+            var i = n - 1 - r;
+            html += '<div id="cell-' + i + '" class="' + KELAS_ANGKA + '" style="top:' + (r * (TINGGI + JARAK)) + 'px">' + angka[i] + '</div>';
+        }
+        for (var p = 0; p < n - 1; p++) {
+            var atas = (n - 1 - p) * (TINGGI + JARAK) - JARAK / 2 - 14;
+            html += '<span id="hasil-' + p + '" class="' + KELAS_HASIL + '" style="left:' + (TINGGI + 12) + 'px;top:' + atas + 'px"></span>';
+        }
+        wadah.style.width = (TINGGI + 12 + 28) + 'px';
+        wadah.style.height = (n * (TINGGI + JARAK) - JARAK) + 'px';
+        wadah.innerHTML = html;
+    }
 
-window.addEventListener('load', function () {
-    updateHighlight();
-    startTimerWith(sisaDetikPerKolom, sisaDetikKeseluruhan);
-    setTimeout(scrollToActive, 200);
+    function tandai() {
+        var n = angka.length;
+        for (var i = 0; i < n; i++) {
+            var sel = document.getElementById('cell-' + i);
+            var aktif = i === idx || i === idx + 1;
+            sel.className = KELAS_ANGKA + (aktif
+                ? 'border-amber-400 bg-amber-100 text-amber-900'
+                : (i < idx ? 'border-transparent bg-muted/60 text-muted-foreground' : 'border-border bg-card text-foreground'));
+        }
+        for (var p = 0; p < n - 1; p++) {
+            var h = document.getElementById('hasil-' + p);
+            var nilai = document.getElementById('jawaban-' + p).value;
+            h.textContent = p < idx ? nilai : (p === idx ? '?' : '');
+            h.className = KELAS_HASIL + (p < idx
+                ? 'bg-muted text-foreground'
+                : (p === idx ? 'border-2 border-dashed border-amber-400 text-amber-600' : 'text-transparent'));
+        }
+    }
 
-    document.addEventListener('keydown', function (e) {
-        var numpadKeys = {
-            'Numpad0':0,'Numpad1':1,'Numpad2':2,'Numpad3':3,'Numpad4':4,
-            'Numpad5':5,'Numpad6':6,'Numpad7':7,'Numpad8':8,'Numpad9':9,
-            'Digit0':0,'Digit1':1,'Digit2':2,'Digit3':3,'Digit4':4,
-            'Digit5':5,'Digit6':6,'Digit7':7,'Digit8':8,'Digit9':9,
-        };
-        if (e.code in numpadKeys) { e.preventDefault(); numpadClick(numpadKeys[e.code]); }
-        if (e.code === 'Backspace' || e.code === 'NumpadDecimal') { e.preventDefault(); numpadBack(); }
-    });
-});
+    function gulir() {
+        var sel = document.getElementById('cell-' + idx);
+        if (!sel) return;
+        var y = wadah.offsetTop + sel.offsetTop - area.clientHeight / 2;
+        area.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+    }
+
+    function tampilWaktu() {
+        var utama = adaTimerPerKolom ? sisaPer : sisaTotal;
+        document.getElementById('k-waktu').textContent = mmss(utama);
+        var total = document.getElementById('k-total');
+        if (total) total.textContent = mmss(sisaTotal);
+        var bar = document.getElementById('k-bar-kolom');
+        if (bar) {
+            bar.style.width = (sisaPer / detikPerKolom * 100) + '%';
+            bar.className = KELAS_BAR + (sisaPer <= 5 ? 'bg-red-500' : 'bg-primary');
+        }
+        var batasKuning = adaTimerPerKolom ? 5 : 300, batasMerah = adaTimerPerKolom ? 3 : 60;
+        var pil = document.getElementById('k-pil-waktu');
+        pil.className = KELAS_PIL + (utama <= batasMerah
+            ? 'border-red-200 bg-red-50 text-red-700'
+            : (utama <= batasKuning ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-border bg-muted/50 text-foreground'));
+    }
+
+    function jalankanTimer() {
+        clearInterval(interval);
+        interval = setInterval(function () {
+            sisaPer--; sisaTotal--;
+            tampilWaktu();
+            if (sisaTotal <= 0) { berikut = null; akhiriKolom(); }
+            else if (adaTimerPerKolom && sisaPer <= 0) akhiriKolom();
+        }, 1000);
+    }
+
+    function ketik(d) {
+        if (menunggu || idx >= angka.length - 1) return;
+        document.getElementById('jawaban-' + idx).value = d;
+        idx++;
+        tandai();
+        if (idx >= angka.length - 1) { akhiriKolom(); return; }
+        gulir();
+    }
+
+    function hapus() {
+        if (adaTimerPerKolom || menunggu || idx <= 0) return;
+        idx--;
+        document.getElementById('jawaban-' + idx).value = '';
+        tandai();
+        gulir();
+    }
+
+    // Tutup kolom aktif: simpan jawabannya di latar belakang, lalu langsung tampilkan kolom berikutnya
+    function akhiriKolom() {
+        if (menunggu) return;
+        antre(new FormData(form));
+        selesai++;
+        if (berikut) {
+            var lanjut = berikut;
+            berikut = null; // diisi lagi dari respons simpan
+            sisaPer = detikPerKolom;
+            tampilkanKolom(lanjut.angka, lanjut.kolom);
+        } else {
+            // Kolom terakhir (atau waktu total habis): tunggu semua simpanan selesai, lalu ke halaman selesai
+            menunggu = true;
+            clearInterval(interval);
+            document.getElementById('k-label-kolom').textContent = 'Menyimpan jawaban…';
+            if (urlSelesai && tertunda === 0) window.location.href = urlSelesai;
+        }
+    }
+
+    function kirimSekali(fd) {
+        return fetch(form.action, { method: 'POST', body: fd, credentials: 'same-origin', redirect: 'follow' })
+            .then(function (res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.text().then(function (html) { return { html: html, url: res.url }; });
+            });
+    }
+
+    function kirimDenganUlang(fd, sisaCoba) {
+        return kirimSekali(fd).catch(function (err) {
+            if (sisaCoba <= 0) throw err;
+            return new Promise(function (r) { setTimeout(r, 800); }).then(function () { return kirimDenganUlang(fd, sisaCoba - 1); });
+        });
+    }
+
+    function antre(fd) {
+        tertunda++;
+        antrean = antrean.then(function () {
+            return kirimDenganUlang(fd, 3).then(function (data) {
+                tertunda--;
+                var st = new DOMParser().parseFromString(data.html, 'text/html').getElementById('k-state');
+                if (!st) { // server: semua kolom selesai
+                    urlSelesai = data.url;
+                    if (tertunda === 0) window.location.href = data.url;
+                    return;
+                }
+                sisaTotal = Math.min(sisaTotal, parseInt(st.dataset.sisaTotal, 10));
+                if (tertunda > 0) return; // masih ada simpanan lain di antrean
+                if (st.dataset.kolomKe === kolomKe) {
+                    bacaBerikut(st);
+                } else {
+                    // Server menunjuk kolom lain (mis. kolom dilewati karena waktunya habis): ikuti server
+                    menunggu = false;
+                    muatDariServer(st);
+                    jalankanTimer();
+                }
+                if (window._monitorResetNav) window._monitorResetNav();
+            });
+        }).catch(function () {
+            // Server tak terjangkau setelah 3x coba: kirim biasa agar jawaban tidak hilang
+            var f = document.createElement('form');
+            f.method = 'POST'; f.action = form.action;
+            fd.forEach(function (v, k) { f.insertAdjacentHTML('beforeend', '<input type="hidden">'); var inp = f.lastChild; inp.name = k; inp.value = v; });
+            document.body.appendChild(f);
+            f.submit();
+        });
+    }
+
+    var kodeAngka = { Numpad0: 0, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4, Numpad5: 5, Numpad6: 6, Numpad7: 7, Numpad8: 8, Numpad9: 9,
+                      Digit0: 0, Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 6, Digit7: 7, Digit8: 8, Digit9: 9 };
+    function onKey(e) {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.code in kodeAngka) { e.preventDefault(); ketik(kodeAngka[e.code]); }
+        else if (e.code === 'Backspace' || e.code === 'NumpadDecimal') { e.preventDefault(); hapus(); }
+    }
+    function onNumpad(e) {
+        var b = e.target.closest('#k-numpad button');
+        if (!b || b.disabled) return;
+        if (b.hasAttribute('data-hapus')) hapus(); else ketik(parseInt(b.dataset.digit, 10));
+    }
+
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('click', onNumpad);
+    window._kraepelinTeardown = function () {
+        clearInterval(interval);
+        document.removeEventListener('keydown', onKey);
+        document.removeEventListener('click', onNumpad);
+        window._kraepelinTeardown = null;
+    };
+
+    muatDariServer(state);
+    jalankanTimer();
+})();
 </script>
 
 @include('peserta._monitor_tes')
-</body>
-</html>
+@endsection

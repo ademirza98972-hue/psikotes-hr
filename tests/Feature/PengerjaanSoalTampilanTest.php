@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AlatTes;
+use App\Models\GridInputPeserta;
 use App\Models\PesertaSesiTes;
 use App\Models\SesiTes;
 use App\Models\User;
@@ -72,5 +73,91 @@ class PengerjaanSoalTampilanTest extends TestCase
             ->assertSessionHas('error');
         $this->assertDatabaseMissing('jawaban_peserta', ['sesi_tes_id' => $sesi->id, 'soal_id' => $soal['id']]);
         $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}")->assertSee('Soal 1');
+    }
+
+    public function test_panduan_dan_halaman_kraepelin_mengikuti_pengaturan(): void
+    {
+        $krp = AlatTes::where('kode', 'KRP')->firstOrFail();
+        $krp->update(['durasi_total_menit' => 60, 'batas_waktu_per_soal_aktif' => true, 'batas_waktu_per_soal_detik' => 20]);
+        $peserta = User::where('tipe_akun', 'kandidat')->where('status', 'aktif')->firstOrFail();
+        $sesi = SesiTes::create(['nama_sesi' => 'SESI_KRP', 'status' => 'Aktif', 'tanggal_mulai' => today(),
+            'tanggal_selesai' => today()->addDay(), 'jumlah_peserta' => 1, 'jumlah_selesai' => 0]);
+        PesertaSesiTes::create(['user_id' => $peserta->id, 'sesi_tes_id' => $sesi->id, 'status_pengerjaan' => 'Belum Mengerjakan'])
+            ->alatTes()->attach($krp->id);
+        $kolom = $krp->soal()->count();
+        $angka = explode(',', $krp->soal()->orderBy('nomor')->value('teks_soal'));
+
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/panduan-kraepelin")->assertOk()
+            ->assertSee("{$kolom} kolom")
+            ->assertSee((count($angka) - 1) . ' penjumlahan per kolom')
+            ->assertSee('20 detik per kolom')
+            ->assertSee('Jawaban tidak bisa dihapus')
+            ->assertSee('data-panduan-form', false);
+
+        $this->actingAs($peserta)->post("/peserta/tes/{$sesi->id}/panduan-kraepelin/mulai");
+        $res = $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/kraepelin")->assertOk()
+            // Dibaca script kirim() untuk ganti kolom via AJAX
+            ->assertSee(['id="k-state"', 'id="form-kraepelin"', 'data-per-kolom="1"', 'data-detik-per-kolom="20"', 'data-kolom-selesai="0"'], false)
+            ->assertSee("Kolom 1 dari {$kolom}");
+
+        $this->actingAs($peserta)->post("/peserta/tes/{$sesi->id}/kraepelin", [
+            'alat_tes_id' => $krp->id, 'kolom_ke' => 1, 'angka' => $angka, 'jawaban' => [0 => ($angka[0] + $angka[1]) % 10],
+        ])->assertRedirect("/peserta/tes/{$sesi->id}/kraepelin");
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/kraepelin")
+            ->assertSee('data-kolom-selesai="1"', false)->assertSee("Kolom 2 dari {$kolom}");
+    }
+
+    public function test_simpan_kolom_kraepelin_menilai_dari_angka_server_bukan_request(): void
+    {
+        $krp = AlatTes::where('kode', 'KRP')->firstOrFail();
+        $peserta = User::where('tipe_akun', 'kandidat')->where('status', 'aktif')->firstOrFail();
+        $sesi = SesiTes::create(['nama_sesi' => 'SESI_KRP_TAMPER', 'status' => 'Aktif', 'tanggal_mulai' => today(),
+            'tanggal_selesai' => today()->addDay(), 'jumlah_peserta' => 1, 'jumlah_selesai' => 0]);
+        PesertaSesiTes::create(['user_id' => $peserta->id, 'sesi_tes_id' => $sesi->id, 'status_pengerjaan' => 'Belum Mengerjakan'])
+            ->alatTes()->attach($krp->id);
+        $angka = array_map('intval', explode(',', $krp->soal()->where('nomor', 1)->value('teks_soal')));
+        $salah = ($angka[0] + $angka[1] + 1) % 10;
+        // Payload palsu: angka diubah supaya jawaban salah tampak benar
+        $palsu = $angka;
+        $palsu[0] = 0;
+        $palsu[1] = $salah;
+
+        $this->actingAs($peserta)->post("/peserta/tes/{$sesi->id}/kraepelin", [
+            'alat_tes_id' => $krp->id, 'kolom_ke' => 1, 'angka' => $palsu, 'jawaban' => [0 => $salah],
+        ])->assertRedirect("/peserta/tes/{$sesi->id}/kraepelin");
+
+        $baris = GridInputPeserta::where(['user_id' => $peserta->id, 'sesi_tes_id' => $sesi->id, 'kolom_ke' => 1, 'baris_ke' => 1])->firstOrFail();
+        $this->assertFalse((bool) $baris->is_benar);
+        $this->assertSame(($angka[0] + $angka[1]) % 10, (int) $baris->jawaban_benar);
+
+        // Kolom yang tidak ada ditolak, tidak tersimpan
+        $this->actingAs($peserta)->post("/peserta/tes/{$sesi->id}/kraepelin", [
+            'alat_tes_id' => $krp->id, 'kolom_ke' => 9999, 'jawaban' => [0 => 1],
+        ])->assertRedirect("/peserta/tes/{$sesi->id}/kraepelin");
+        $this->assertFalse(GridInputPeserta::where(['sesi_tes_id' => $sesi->id, 'kolom_ke' => 9999])->exists());
+    }
+
+    public function test_kraepelin_kirim_kolom_berikut_di_awal_dan_kolom_kosong_tetap_maju(): void
+    {
+        $krp = AlatTes::where('kode', 'KRP')->firstOrFail();
+        $krp->update(['durasi_total_menit' => 60, 'batas_waktu_per_soal_aktif' => true, 'batas_waktu_per_soal_detik' => 15]);
+        $peserta = User::where('tipe_akun', 'kandidat')->where('status', 'aktif')->firstOrFail();
+        $sesi = SesiTes::create(['nama_sesi' => 'SESI_KRP2', 'status' => 'Aktif', 'tanggal_mulai' => today(),
+            'tanggal_selesai' => today()->addDay(), 'jumlah_peserta' => 1, 'jumlah_selesai' => 0]);
+        PesertaSesiTes::create(['user_id' => $peserta->id, 'sesi_tes_id' => $sesi->id, 'status_pengerjaan' => 'Belum Mengerjakan'])
+            ->alatTes()->attach($krp->id);
+        $kolom2 = $krp->soal()->where('nomor', 2)->value('teks_soal');
+        $this->actingAs($peserta)->post("/peserta/tes/{$sesi->id}/panduan-kraepelin/mulai");
+
+        // Browser butuh angka kolom 2 sebelum kolom 1 dikirim, agar bisa pindah tanpa jeda
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/kraepelin")
+            ->assertSee('data-kolom-berikut="2"', false)
+            ->assertSee("data-angka-berikut='" . json_encode(array_map('intval', explode(',', $kolom2))) . "'", false);
+
+        // Kolom 1 dikirim kosong (waktu habis tanpa isian): server tetap maju ke kolom 2, sama seperti browser
+        $this->actingAs($peserta)->post("/peserta/tes/{$sesi->id}/kraepelin", ['alat_tes_id' => $krp->id, 'kolom_ke' => 1])
+            ->assertRedirect("/peserta/tes/{$sesi->id}/kraepelin");
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/kraepelin")
+            ->assertSee('data-kolom-ke="2"', false)->assertSee('data-kolom-berikut="3"', false);
     }
 }

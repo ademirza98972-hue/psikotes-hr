@@ -4,6 +4,38 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #41 — Kraepelin: ketikan di detik akhir kolom hilang, layar "membeku" ~1 detik saat ganti kolom
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-10-17 |
+| File | `resources/views/peserta/kraepelin.blade.php` (script: `akhiriKolom`, `antre`, `kirimDenganUlang`, `muatDariServer`), `app/Http/Controllers/PengerjaanTesController.php` (`kerjakanGrid` kirim `kolomBerikut`; `simpanKolomGrid` tandai kolom kosong selesai, `jawaban` boleh kosong), 1 test baru di `tests/Feature/PengerjaanSoalTampilanTest.php` |
+| Masalah | Saat waktu kolom habis, browser mengirim kolom lalu menunggu respons (diukur 1169 ms di lokal) sebelum menampilkan kolom baru. Selama itu `mengirim = true` membuat `ketik()` membuang semua tombol dan timer diam di 00:00. Repro (ketik tiap 700 ms): 2 ketikan hilang di setiap pergantian kolom. Di server yang lebih lambat, jedanya makin panjang. |
+| Akar | Ganti kolom bergantung pada respons server karena angka kolom berikutnya baru diketahui dari respons itu. Input dikunci selama request berjalan. Regresi dari desain lama yang dibawa ke tampilan baru. |
+| Fix | Server menyertakan angka kolom berikutnya (`data-kolom-berikut` / `data-angka-berikut`), jadi browser langsung pindah kolom saat waktu habis atau kolom penuh, dan input tidak pernah dikunci. Jawaban kolom lama dikirim lewat antrean berurutan (`antre`, dicoba ulang 3x; bila tetap gagal, dikirim dengan form biasa). Kolom yang dikirim tanpa isian ditandai selesai di server (sama seperti jalur waktu habis di `kerjakanGrid`), agar urutan kolom server = browser. Bila respons menunjuk kolom lain, browser mengikuti server. |
+| Verifikasi | Browser (sesi sementara, sudah dihapus): ketik tiap 650 ms → ketikan di 00:01 masuk kolom lama, ketikan berikutnya langsung di kolom baru dengan timer 00:15. DB = ketikan persis: kolom 1 = 21 isian "012345678901234567890", kolom 2 = 23, kolom 3 = 6. Ketik cepat tiap 120 ms → kolom 4 dan 5 masing-masing 26/26 dengan urutan sama. Suite 75/75. |
+| Pelajaran | Jangan mengunci input menunggu jaringan di tes berwaktu. Data yang dibutuhkan untuk langkah berikutnya dikirim di awal, dan penyimpanan dijalankan di belakang. |
+| Log Keyword | `kolomBerikut`, `data-angka-berikut`, `akhiriKolom`, `antre(` |
+| Deploy | Tanpa migrasi. `npm run build`. |
+
+---
+
+### Fix #40 — Kraepelin: peserta bisa membuat jawaban salah dihitung benar dengan mengubah `angka[]` di form
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-10-17 |
+| File | `app/Http/Controllers/PengerjaanTesController.php` (`simpanKolomGrid`), `resources/views/peserta/kraepelin.blade.php` (`muat()` tidak lagi menyisipkan `angka[]`), test baru di `tests/Feature/PengerjaanSoalTampilanTest.php` |
+| Masalah | `jawaban_benar` / `is_benar` dihitung dari `$request->input('angka')`, yaitu input hidden di `#form-kraepelin`. Peserta bisa mengubah nilainya lewat DevTools sehingga jawaban apa pun dinilai benar. Handler juga tidak memeriksa apakah peserta terdaftar di sesi dan apakah alat tes ditugaskan kepadanya. |
+| Akar | Data soal (angka kolom) dipercaya dari klien, bukan diambil dari DB. |
+| Fix | `simpanKolomGrid` memanggil `getSesiById` (peserta ada di sesi & sesi aktif), memastikan alat tes ber-format Grid dan ditugaskan, lalu mengambil `teks_soal` dari `Soal` dengan `nomor = kolom_ke`. Penilaian memakai angka itu. `angka` dihapus dari validasi dan diabaikan. `kolom_ke` yang tidak ada → redirect ke `peserta.tes.kraepelin` tanpa menyimpan. Indeks `jawaban` di luar rentang kolom dilewati. View tetap merender dari `#k-state data-angka`. |
+| Verifikasi | Test `test_simpan_kolom_kraepelin_menilai_dari_angka_server_bukan_request` (payload `angka` palsu agar jawaban salah tampak benar). Sebelum fix (penilaian dari request): gagal, `is_benar = true`. Sesudah fix: lulus, `is_benar = false`, `jawaban_benar` = (angka[0]+angka[1]) % 10 dari DB; `kolom_ke = 9999` → 0 baris tersimpan. Suite 74/74. |
+| Pelajaran | Kunci jawaban / data soal tidak boleh ikut dikirim balik dari form lalu dipakai menilai. Selalu ambil dari DB di server. |
+| Log Keyword | `simpanKolomGrid`, `angka[`, `is_benar`, `teks_soal` |
+| Deploy | Tanpa migrasi. |
+
+---
+
 ### Fix #39 — Pengerjaan soal: jawaban hilang bila peserta pindah lewat daftar nomor / tombol Sebelumnya
 
 | Field | Detail |

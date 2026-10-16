@@ -619,7 +619,14 @@ class PengerjaanTesController extends Controller
         $sesi = $this->getSesiById($sesiId);
         if (!$sesi) return redirect()->route('peserta.dashboard');
         $alatTes = \App\Models\AlatTes::where('kode', 'KRP')->orWhere('pola_skoring', 'grid')->first();
-        return view('peserta.panduan-kraepelin', ['sesiId' => $sesiId, 'alatTes' => $alatTes]);
+        $kolomPertama = $alatTes?->soal()->orderBy('nomor')->value('teks_soal');
+
+        return view('peserta.panduan-kraepelin', [
+            'sesiId' => $sesiId,
+            'info' => $alatTes?->ringkasanPengerjaan(),
+            // Satu kolom berisi N angka -> N-1 penjumlahan
+            'jumlahPenjumlahan' => $kolomPertama ? count(explode(',', $kolomPertama)) - 1 : null,
+        ]);
     }
 
     public function panduanKraepelinMulai(int $sesiId)
@@ -1045,6 +1052,11 @@ class PengerjaanTesController extends Controller
             'sisaDetikPerKolom'      => $sisaDetikPerKolom,
             'sisaDetikKeseluruhan'  => $sisaDetik,
             'angka'                  => $kolomAktif['angka'],
+            // Kolom berikutnya dikirim di awal agar browser bisa langsung pindah kolom tanpa
+            // menunggu respons simpan (selama menunggu, ketikan peserta dulu terbuang).
+            'kolomBerikut'           => $semuaKolom->first(
+                fn($k) => $k['nomor'] > $kolomAktif['nomor'] && !in_array($k['nomor'], $sudahDikerjakan)
+            ),
         ]);
     }
 
@@ -1053,23 +1065,38 @@ class PengerjaanTesController extends Controller
         $request->validate([
             'alat_tes_id' => 'required|integer|exists:alat_tes,id',
             'kolom_ke'    => 'required|integer|min:1',
-            'jawaban'     => 'required|array',
+            'jawaban'     => 'nullable|array',
             'jawaban.*'   => 'nullable|integer|min:0|max:9',
-            'angka'       => 'required|array',
         ]);
 
+        $sesi = $this->getSesiById($sesiId);
+        if (!$sesi) {
+            return redirect()->route('peserta.dashboard')->with('error', 'Sesi tes tidak ditemukan.');
+        }
+
         $userId = Auth::id();
-        $alatTesId = $request->input('alat_tes_id');
-        $kolomKe = $request->input('kolom_ke');
-        $jawaban = $request->input('jawaban');
-        $angka = $request->input('angka');
+        $alatTesId = (int) $request->input('alat_tes_id');
+        $kolomKe = (int) $request->input('kolom_ke');
+        $jawaban = $request->input('jawaban', []);
+
+        // Angka kolom diambil dari DB, bukan dari request: input hidden bisa diubah peserta.
+        $alat = \App\Models\AlatTes::find($alatTesId);
+        $isGrid = $alat && ($alat->format_dasar === 'Grid' || ($alat->pola_skoring ?? '') === 'grid');
+        $teksSoal = $isGrid && in_array($alat->kode, $sesi['daftar_alat_tes_ditugaskan'], true)
+            ? $alat->soal()->where('nomor', $kolomKe)->value('teks_soal')
+            : null;
+        if ($teksSoal === null) {
+            return redirect()->route('peserta.tes.kraepelin', $sesiId);
+        }
+        $angka = array_map('intval', explode(',', $teksSoal));
 
         foreach ($jawaban as $barisKe => $jawabanPeserta) {
             if ($jawabanPeserta === null || $jawabanPeserta === '') continue;
 
             $i = (int) $barisKe;
-            $angkaBawah = (int) ($angka[$i] ?? 0);
-            $angkaAtas  = (int) ($angka[$i + 1] ?? 0);
+            if ($i < 0 || $i >= count($angka) - 1) continue;
+            $angkaBawah = $angka[$i];
+            $angkaAtas  = $angka[$i + 1];
             $benar = ($angkaBawah + $angkaAtas) % 10;
             $isBenar = ((int) $jawabanPeserta) === $benar;
 
@@ -1088,6 +1115,18 @@ class PengerjaanTesController extends Controller
                     'waktu_input'     => now(),
                 ]
             );
+        }
+
+        // Kolom yang dikirim tanpa jawaban tetap ditandai selesai (sama seperti saat waktu kolom habis
+        // di kerjakanGrid), agar urutan kolom di server selalu sama dengan yang tampil di browser.
+        $adaIsian = \App\Models\GridInputPeserta::where('user_id', $userId)->where('sesi_tes_id', $sesiId)
+            ->where('alat_tes_id', $alatTesId)->where('kolom_ke', $kolomKe)->exists();
+        if (! $adaIsian) {
+            \App\Models\GridInputPeserta::create([
+                'user_id' => $userId, 'sesi_tes_id' => $sesiId, 'alat_tes_id' => $alatTesId,
+                'kolom_ke' => $kolomKe, 'baris_ke' => 1, 'jawaban_peserta' => 0,
+                'jawaban_benar' => 0, 'is_benar' => false, 'waktu_input' => now(),
+            ]);
         }
 
         $this->scoringService->rekapKolomGrid($userId, $sesiId, $alatTesId, $kolomKe);

@@ -25,4 +25,9 @@ class Departemen extends Model
     {
         return $this->hasMany(Posisi::class);
     }
+
+    public function dataKaryawan(): HasMany
+    {
+        return $this->hasMany(DataKaryawan::class);
+    }
 }

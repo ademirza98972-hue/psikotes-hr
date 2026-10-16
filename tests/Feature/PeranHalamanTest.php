@@ -72,6 +72,18 @@ class PeranHalamanTest extends TestCase
         $this->assertNotSoftDeleted($karyawan);
     }
 
+    public function test_nama_peran_di_data_terhapus_ditolak_validasi_bukan_500(): void
+    {
+        $this->actingAs($this->admin());
+        $izin = [Izin::where('kode_izin', 'dashboard.lihat')->value('id')];
+        Peran::create(['nama_peran' => 'Peran Terhapus Uji'])->delete();
+        $lain = Peran::create(['nama_peran' => 'Peran Aktif Uji']);
+        $lain->izin()->sync($izin);
+
+        $this->from('/admin/peran')->post('/admin/peran', ['nama_peran' => 'Peran Terhapus Uji', 'izin' => $izin])->assertSessionHasErrors('nama_peran');
+        $this->ubah($lain, ['nama_peran' => 'Peran Terhapus Uji', 'izin' => $izin])->assertSessionHasErrors('nama_peran');
+    }
+
     public function test_peran_admin_biasa_tetap_wajib_punya_izin(): void
     {
         $this->actingAs($this->admin());

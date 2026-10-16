@@ -25,8 +25,7 @@ class PerbaruiPeranRequest extends FormRequest
                 'string',
                 'max:255',
                 Rule::unique('peran', 'nama_peran')
-                    ->ignore($id)
-                    ->whereNull('deleted_at'),
+                    ->ignore($id), // indeks nama_peran unik global, termasuk yang ada di Data Terhapus
             ],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             // Peran peserta (Kandidat/Karyawan) memang tanpa izin; controller mengosongkannya
@@ -48,7 +47,7 @@ class PerbaruiPeranRequest extends FormRequest
     {
         return [
             'required' => ':attribute wajib diisi.',
-            'unique' => ':attribute sudah terdaftar.',
+            'unique' => ':Attribute sudah dipakai, termasuk oleh peran di Data Terhapus.',
             'izin.required' => 'Pilih minimal satu izin.',
             'izin.min' => 'Pilih minimal satu izin.',
             'izin.*.exists' => 'Izin tidak valid.',

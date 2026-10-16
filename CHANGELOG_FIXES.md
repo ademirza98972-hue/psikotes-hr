@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #36 — Departemen & Peran: nama yang ada di Data Terhapus → 500, departemen yang masih dipakai karyawan bisa dihapus
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-10-16 |
+| File | `resources/views/admin/departemen/index.blade.php` (tulis ulang), `app/Http/Controllers/Admin/DepartemenController.php`, `app/Http/Requests/PerbaruiDepartemenRequest.php`, `app/Models/Departemen.php` (relasi `dataKaryawan`), `app/Http/Requests/{Simpan,Perbarui}PeranRequest.php`, test baru `tests/Feature/DepartemenHalamanTest.php` + 1 test di `PeranHalamanTest.php` |
+| Masalah | (1) `PerbaruiDepartemenRequest` memakai `unique ... whereNull('deleted_at')`, padahal indeks `departemen_nama_departemen_unique` global; repro mengganti nama "esfsef" menjadi "TEST_TRASH_DEPT" (ada di Data Terhapus) → 500. Form tambah sudah benar lewat `UniqueDepartemen`. Ini kembaran Fix #35 yang tidak tercakup sesi itu. (2) Hapus departemen hanya mengecek posisi; `data_karyawan.departemen_id` juga merujuk ke sini, dan soft delete tidak memicu FK. Repro: departemen dengan 1 karyawan → terhapus, karyawan kehilangan departemennya. (3) Validasi gagal tidak membuka ulang modal; UI memakai hex lepas, header sticky, dan `form.innerHTML` untuk hapus |
+| Akar | Validasi unik menyalin filter tampilan, bukan batasan indeks; pengecekan "masih dipakai" hanya untuk satu dari tiga tabel yang merujuk |
+| Fix | Rule unik ubah = global + pesan yang sama dengan `UniqueDepartemen` (arahkan ke Data Terhapus). Hapus ditolak bila masih ada posisi **atau** karyawan (jumlahnya disebut di pesan); di tabel, tombol hapus diganti ikon nonaktif dengan alasan. Peran: rule unik tambah & ubah `nama_peran` juga dibuat global (indeks `peran_nama_peran_unique` global, pola sama). Relasi `sesi tes` tetap boleh (hanya label) dan disebut di dialog konfirmasi. UI: ringkasan (departemen, posisi, karyawan, tanpa posisi), cari, tabel (ikon, 3 posisi pertama + tautan "+n lainnya" ke Posisi terfilter, jumlah karyawan), modal tambah/ubah tunggal yang terbuka lagi dengan isian lama saat validasi gagal, dialog `_konfirmasi` |
+| Verifikasi | Repro sebelum: rename → 500, departemen berkaryawan → terhapus. Sesudah (test 3/3): jumlah posisi & karyawan per baris sama dengan DB; rename ke nama terhapus → error validasi, simpan nama sendiri lolos; departemen berkaryawan ditolak, departemen kosong terhapus. Peran: tambah/ubah ke nama peran yang ada di Data Terhapus → error validasi `nama_peran`. Browser: ringkasan sama dengan DB (7 departemen aktif, 29 posisi, 28 karyawan); modal ubah mengirim `PATCH /admin/departemen/3`. 375px tanpa elemen melebar, console error 0. `php artisan test` 62/62 |
+| Pelajaran | Saat membereskan satu pola bug (Fix #35), cari semua `whereNull('deleted_at')` pada rule unik di seluruh `app/Http/Requests`, bukan hanya modul yang sedang disentuh. Catatan: "esfsef" dan "awdawd" terhapus pukul 20:23 oleh akun Super Admin dari luar sesi ini (data uji lama); bisa dipulihkan dari Data Terhapus bila perlu |
+| Log Keyword | departemen, rename 500, nama departemen unik global, hapus departemen karyawan, data_karyawan departemen_id, UniqueDepartemen |
+| Deploy | `npm run build`, `php artisan view:clear` |
+
+---
+
 ### Fix #35 — Registrasi/Kandidat/Karyawan/Import: email, ID karyawan, atau NIK milik akun di Data Terhapus → 500 (validasi unik mengabaikan baris soft-delete)
 
 | Field | Detail |

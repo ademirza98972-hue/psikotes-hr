@@ -20,7 +20,8 @@ class SimpanPeranRequest extends FormRequest
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('peran', 'nama_peran')->whereNull('deleted_at'),
+                // Indeks nama_peran unik global, termasuk yang ada di Data Terhapus
+                Rule::unique('peran', 'nama_peran'),
             ],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             'izin' => ['required', 'array', 'min:1'],
@@ -41,7 +42,7 @@ class SimpanPeranRequest extends FormRequest
     {
         return [
             'required' => ':attribute wajib diisi.',
-            'unique' => ':attribute sudah terdaftar.',
+            'unique' => ':Attribute sudah dipakai, termasuk oleh peran di Data Terhapus.',
             'izin.required' => 'Pilih minimal satu izin.',
             'izin.min' => 'Pilih minimal satu izin.',
             'izin.*.exists' => 'Izin tidak valid.',

@@ -50,29 +50,11 @@
     </x-ui.card>
 
     {{-- CONTOH --}}
-    <x-ui.card class="overflow-hidden" x-data="{ pilih: null }">
-        <div class="flex items-center gap-2 border-b border-border px-5 py-3">
-            <span class="material-symbols-outlined text-[18px] text-brand-teal">touch_app</span>
-            <h2 class="text-sm font-semibold">Coba Contoh Soal</h2>
-        </div>
-        <div class="space-y-4 p-5">
-            <p class="text-sm text-muted-foreground">Pilih salah satu pernyataan berikut:</p>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                @foreach (['Saya suka mengerjakan tugas sampai tuntas dengan sebaik-baiknya.', 'Saya suka berkenalan dan berteman dengan banyak orang.'] as $i => $teks)
-                    <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-4 text-sm leading-relaxed transition-colors hover:bg-muted/40 has-checked:border-primary has-checked:bg-primary/5">
-                        <input type="radio" name="contoh_epps" value="{{ $i }}" x-model="pilih" class="mt-0.5 size-4 shrink-0 accent-primary">
-                        {{ $teks }}
-                    </label>
-                @endforeach
-            </div>
-            <p class="flex items-start gap-2 text-xs text-muted-foreground" x-show="pilih === null">
-                <span class="material-symbols-outlined text-[16px]">info</span>Klik salah satu kartu untuk mencoba.
-            </p>
-            <p class="flex items-start gap-2 text-xs text-emerald-700" x-show="pilih !== null" x-cloak>
-                <span class="material-symbols-outlined text-[16px]">check_circle</span>Begitu caranya. Di tes sebenarnya, jawaban tersimpan saat Anda pindah ke soal berikutnya.
-            </p>
-        </div>
-    </x-ui.card>
+    @include('peserta._contoh_pilih_pernyataan', [
+        'petunjuk' => 'Pilih satu pernyataan yang paling menggambarkan diri Anda.',
+        'pernyataan' => ['Saya suka mengerjakan tugas sampai tuntas dengan sebaik-baiknya.', 'Saya suka berkenalan dan berteman dengan banyak orang.'],
+        'setelahPilih' => 'Begitu caranya. Di tes sebenarnya, jawaban tersimpan saat Anda pindah soal.',
+    ])
 
     {{-- ATURAN --}}
     <x-ui.card class="overflow-hidden">

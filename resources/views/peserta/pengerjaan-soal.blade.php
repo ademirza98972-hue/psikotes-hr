@@ -399,6 +399,9 @@
             <div class="border-b border-border px-4 py-3">
                 <p class="text-sm font-semibold">Daftar Soal</p>
                 <p class="mt-0.5 text-xs text-muted-foreground">{{ $terjawab }} terjawab · {{ $totalIni - $terjawab }} belum</p>
+                @if ($detik_per_soal)
+                    <p class="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground"><span class="material-symbols-outlined text-[14px]">info</span>Soal berjalan berurutan. Nomor hanya penanda.</p>
+                @endif
             </div>
             <div class="relative max-h-[45vh] space-y-3 overflow-y-auto p-3 lg:max-h-[calc(100vh-14rem)]">
                 @foreach($grupAlat as $kode => $soalGrup)
@@ -412,15 +415,22 @@
                                     $gaya = $item['is_current']
                                         ? 'border-primary bg-background text-primary ring-2 ring-primary/30'
                                         : ($item['sudah_dijawab']
-                                            ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90'
-                                            : 'border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground');
+                                            ? 'border-primary bg-primary text-primary-foreground'
+                                            : 'border-border bg-background text-muted-foreground')
+                                        . ($detik_per_soal || $item['is_current'] ? '' : ' hover:border-primary/60 hover:text-foreground');
                                 @endphp
+                                @if ($detik_per_soal)
+                                    {{-- Timer per soal: soal berjalan berurutan, nomor hanya penanda --}}
+                                    <span @if($item['is_current']) data-current aria-current="step" @endif
+                                          class="flex h-9 items-center justify-center rounded-md border text-xs font-semibold tabular-nums {{ $gaya }}">{{ $loop->iteration }}</span>
+                                @else
                                 <a href="{{ route('peserta.tes.kerjakan', $sesiId) }}?step={{ $item['step'] }}"
                                    data-nomor="{{ $item['nomor_soal'] }}" data-tujuan-step="{{ $item['step'] }}" @if($item['is_current']) data-current aria-current="step" @endif
                                    title="Soal {{ $loop->iteration }}{{ $item['sudah_dijawab'] ? ' (sudah dijawab)' : '' }}"
                                    class="flex h-9 items-center justify-center rounded-md border text-xs font-semibold tabular-nums transition-colors {{ $gaya }}">
                                     {{ $loop->iteration }}
                                 </a>
+                                @endif
                             @endforeach
                         </div>
                     </div>
@@ -551,6 +561,8 @@
     }
 
     async function navigatePost(form) {
+        // Selama menyimpan, soal lama dikunci agar klik di sela pergantian tidak terlihat seolah tersimpan
+        form.classList.add('pointer-events-none', 'opacity-60');
         try {
             var res  = await fetch(form.action, {
                 method: 'POST',
@@ -558,12 +570,13 @@
                 credentials: 'same-origin',
                 redirect: 'follow',
             });
-            if (!res.ok) { submitting = false; window.location.reload(); return; }
+            if (!res.ok) { submitting = false; form.classList.remove('pointer-events-none', 'opacity-60'); window.location.reload(); return; }
             var html = await res.text();
             var doc  = new DOMParser().parseFromString(html, 'text/html');
             swapContent(doc, res.url);
         } catch (e) {
             submitting = false;
+            form.classList.remove('pointer-events-none', 'opacity-60');
             form.submit();
         }
     }
@@ -672,7 +685,7 @@
 
     // Pintasan: huruf A-E / angka 1-5 memilih opsi ke-n
     function onPintasan(e) {
-        if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input[type=text], input:not([type]), textarea')) return;
+        if (e.ctrlKey || e.metaKey || e.altKey || (e.target.matches && e.target.matches('input[type=text], input:not([type]), textarea'))) return;
         var k = e.key.toLowerCase();
         var idx = /^[a-e]$/.test(k) ? k.charCodeAt(0) - 97 : (/^[1-5]$/.test(k) ? parseInt(k, 10) - 1 : -1);
         var opsi = document.querySelectorAll('#form-jawaban input[name=opsi_id]');

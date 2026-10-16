@@ -160,4 +160,29 @@ class PengerjaanSoalTampilanTest extends TestCase
         $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/kraepelin")
             ->assertSee('data-kolom-ke="2"', false)->assertSee('data-kolom-berikut="3"', false);
     }
+
+    public function test_panduan_dan_soal_papi_dengan_timer_per_soal(): void
+    {
+        AlatTes::where('kode', 'PAP')->update(['durasi_total_menit' => 30, 'batas_waktu_per_soal_aktif' => true, 'batas_waktu_per_soal_detik' => 15]);
+        $peserta = User::where('tipe_akun', 'kandidat')->where('status', 'aktif')->firstOrFail();
+        $pap = AlatTes::where('kode', 'PAP')->firstOrFail();
+        $sesi = SesiTes::create(['nama_sesi' => 'SESI_PAPI', 'status' => 'Aktif', 'tanggal_mulai' => today(),
+            'tanggal_selesai' => today()->addDay(), 'jumlah_peserta' => 1, 'jumlah_selesai' => 0]);
+        PesertaSesiTes::create(['user_id' => $peserta->id, 'sesi_tes_id' => $sesi->id, 'status_pengerjaan' => 'Belum Mengerjakan'])
+            ->alatTes()->attach($pap->id);
+        $jumlah = $pap->soal()->count();
+        $maks = (int) ceil(min(30 * 60, $jumlah * 15) / 60);
+
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/panduan-papi")->assertOk()
+            ->assertSee("{$jumlah} soal")->assertSee('15 detik per soal')->assertSee("Maks. {$maks} menit")
+            ->assertSee('Hanya maju')->assertSee('data-panduan-form', false);
+
+        $this->actingAs($peserta)->post("/peserta/tes/{$sesi->id}/panduan-papi/mulai");
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}")->assertOk()
+            ->assertSee('data-timer-per-soal="1"', false)
+            ->assertSee('Waktu soal ini')
+            ->assertSee('Nomor hanya penanda')
+            ->assertDontSee('?step=', false)       // nomor soal tidak bisa diklik
+            ->assertDontSee('?prev=1', false);     // tidak ada tombol Sebelumnya
+    }
 }

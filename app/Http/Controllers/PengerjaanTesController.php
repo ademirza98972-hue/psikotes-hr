@@ -605,7 +605,7 @@ class PengerjaanTesController extends Controller
         $sesi = $this->getSesiById($sesiId);
         if (!$sesi) return redirect()->route('peserta.dashboard');
         $alatTes = \App\Models\AlatTes::where('kode', 'PAP')->first();
-        return view('peserta.panduan-papi', ['sesiId' => $sesiId, 'alatTes' => $alatTes]);
+        return view('peserta.panduan-papi', ['sesiId' => $sesiId, 'info' => $alatTes?->ringkasanPengerjaan()]);
     }
 
     public function panduanPapiMulai(int $sesiId)

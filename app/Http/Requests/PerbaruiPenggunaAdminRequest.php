@@ -23,10 +23,8 @@ class PerbaruiPenggunaAdminRequest extends FormRequest
                 'string',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')
-                    ->ignore($idPengguna)
-                    ->whereNull('deleted_at')
-                    ->where('tipe_akun', 'custom'),
+                // Kolom users.email unik global (termasuk akun peserta & Data Terhapus)
+                Rule::unique('users', 'email')->ignore($idPengguna),
             ],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'peran_id' => [
@@ -51,7 +49,7 @@ class PerbaruiPenggunaAdminRequest extends FormRequest
         return [
             'required' => ':attribute wajib diisi.',
             'email' => 'Format :attribute tidak valid.',
-            'unique' => ':attribute sudah terdaftar.',
+            'unique' => ':Attribute sudah dipakai akun lain (termasuk akun peserta atau yang ada di Data Terhapus).',
             'min' => ':attribute minimal :min karakter.',
             'confirmed' => 'Konfirmasi :attribute tidak cocok.',
             'in' => ':attribute tidak valid.',

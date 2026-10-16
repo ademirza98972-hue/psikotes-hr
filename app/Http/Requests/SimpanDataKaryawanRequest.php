@@ -15,15 +15,15 @@ class SimpanDataKaryawanRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'id_karyawan'         => ['required', 'string', 'max:30', Rule::unique('users', 'id_karyawan')->whereNull('deleted_at')],
-            'nik_karyawan'        => ['required', 'string', 'max:30', Rule::unique('data_karyawan', 'nik_karyawan')->whereNull('deleted_at')],
+            'id_karyawan'         => ['required', 'string', 'max:30', Rule::unique('users', 'id_karyawan')],
+            'nik_karyawan'        => ['required', 'string', 'max:30', Rule::unique('data_karyawan', 'nik_karyawan')],
             'nama_karyawan'       => ['required', 'string', 'max:255'],
             'jenis_kelamin'       => ['required', 'in:L,P'],
             'tanggal_lahir'       => ['required', 'date'],
             'pendidikan_terakhir' => ['nullable', 'string', 'max:255'],
             'departemen_id'       => ['required', 'integer', 'exists:departemen,id'],
             'posisi_id'           => ['required', 'integer', 'exists:posisi,id'],
-            'email'               => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')],
+            'email'               => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')],
             'no_hp'               => ['nullable', 'string', 'max:30'],
         ];
     }
@@ -32,7 +32,7 @@ class SimpanDataKaryawanRequest extends FormRequest
     {
         return [
             'required' => ':attribute wajib diisi.',
-            'unique'   => ':attribute sudah terdaftar.',
+            'unique'   => ':attribute sudah dipakai akun lain (termasuk yang ada di Data Terhapus).',
             'exists'   => ':attribute tidak valid.',
             'max'      => ':attribute maksimal :max karakter.',
             'integer'  => ':attribute harus berupa angka.',

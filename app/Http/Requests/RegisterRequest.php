@@ -21,7 +21,7 @@ class RegisterRequest extends FormRequest
                 'string',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')->whereNull('deleted_at'),
+                Rule::unique('users', 'email'),
             ],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'no_hp' => ['required', 'string', 'max:30'],
@@ -46,7 +46,7 @@ class RegisterRequest extends FormRequest
         return [
             'required' => ':Attribute wajib diisi.',
             'email' => 'Format :attribute tidak valid.',
-            'unique' => ':Attribute sudah terdaftar.',
+            'unique' => ':Attribute sudah terdaftar. Bila akun Anda pernah dihapus, hubungi HR.',
             'min' => ':Attribute minimal :min karakter.',
             'confirmed' => 'Konfirmasi :attribute tidak cocok.',
             'in' => ':Attribute tidak valid.',

@@ -18,15 +18,15 @@ class PerbaruiDataKaryawanRequest extends FormRequest
         $userId = \App\Models\DataKaryawan::find($id)?->user_id;
 
         return [
-            'id_karyawan'         => ['required', 'string', 'max:30', Rule::unique('users', 'id_karyawan')->ignore($userId)->whereNull('deleted_at')],
-            'nik_karyawan'        => ['required', 'string', 'max:30', Rule::unique('data_karyawan', 'nik_karyawan')->ignore($id)->whereNull('deleted_at')],
+            'id_karyawan'         => ['required', 'string', 'max:30', Rule::unique('users', 'id_karyawan')->ignore($userId)],
+            'nik_karyawan'        => ['required', 'string', 'max:30', Rule::unique('data_karyawan', 'nik_karyawan')->ignore($id)],
             'nama_karyawan'       => ['required', 'string', 'max:255'],
             'jenis_kelamin'       => ['required', 'in:L,P'],
             'tanggal_lahir'       => ['required', 'date'],
             'pendidikan_terakhir' => ['nullable', 'string', 'max:255'],
             'departemen_id'       => ['required', 'integer', 'exists:departemen,id'],
             'posisi_id'           => ['required', 'integer', 'exists:posisi,id'],
-            'email'               => ['nullable', 'email', 'max:255'],
+            'email'               => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'no_hp'               => ['nullable', 'string', 'max:30'],
         ];
     }
@@ -35,7 +35,7 @@ class PerbaruiDataKaryawanRequest extends FormRequest
     {
         return [
             'required' => ':attribute wajib diisi.',
-            'unique'   => ':attribute sudah terdaftar.',
+            'unique'   => ':attribute sudah dipakai akun lain (termasuk yang ada di Data Terhapus).',
             'exists'   => ':attribute tidak valid.',
             'max'      => ':attribute maksimal :max karakter.',
             'integer'  => ':attribute harus berupa angka.',

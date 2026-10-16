@@ -220,7 +220,7 @@ class DataKaryawanController extends Controller
                 ->route('admin.akun-karyawan.index')
                 ->with($this::FLASH_SUCCESS, $pesan)
                 ->with('duplikat_nik', $import->duplikat)
-                ->with('info', 'NIK berikut sudah terdaftar dan dilewati: ' . $nikList);
+                ->with('info', 'Baris dengan NIK berikut dilewati karena NIK atau ID Karyawan sudah dipakai (termasuk yang ada di Data Terhapus): ' . $nikList);
         }
 
         return redirect()

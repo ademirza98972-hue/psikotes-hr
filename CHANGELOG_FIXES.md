@@ -4,6 +4,55 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #32 — Psikogram: kategori Keajegan/Ketelitian Kraepelin terbalik (regresi tersembunyi dari Fix #31) + cek patokan zip
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-10-16 |
+| File | `app/Http/Controllers/Admin/HasilTesController.php` (`hitungPsikogram`, `loadBidangMap`; `ambilSkorNumeric` & `hitungBerdasarkanTipe` dihapus), `tests/Feature/PsikogramHasilTesTest.php` |
+| Masalah | Fix #31 menghitung kategori psikogram ulang dari ambang `skor_max` per label, menganggap skor naik = lebih baik. `KraepelinLevelSeeder` menyimpan Keajegan (Janker) & Ketelitian (Tianker) terbalik (Baik Sekali = skor terkecil), sehingga ambang "Rendah" = 999/9999 dan keduanya selalu "R". Peserta 69/7: psikogram Fix #31 = Kecepatan C, Keajegan **R**, Ketahanan BS, Ketelitian **R**; level tersimpan = C, C, BS, BS. Test Fix #31 hanya memeriksa huruf valid, jadi lolos |
+| Akar | Kategori dihitung dua kali dengan logika berbeda: skoring memakai `skor_min ≤ skor ≤ skor_max` (benar untuk pita terbalik), psikogram memakai ambang naik. Label EPPS "Rendah" juga akan terpetakan ke R walau skalanya Sangat Rendah…Sangat Tinggi |
+| Fix | Psikogram memakai level hasil skoring (`hasil_skor_peserta.level_id` → label) dan memetakan Rendah/Kurang/Cukup/Baik/Baik Sekali → R/K/C/B/BS. Hanya dimensi yang **semua** levelnya pada skala itu yang ikut (EPPS dan IST tanpa level otomatis tidak ikut). Cabang `klinis`/`skor_t` dihapus (tidak ada dimensi `klinis` di DB, `skor_t` tak pernah diisi) |
+| Patokan zip | `4 ALAT TES.zip` dibaca ulang: **tidak ada aturan pemetaan bidang laporan (Intelektual/Sikap Kerja/Kepribadian/Potensi Kerja)** di file mana pun. "Panduan Software Psikotes.pdf" hanya cara input; kata "psikogram" hanya untuk MBTI (bukan alat di sini). Skala per alat: EPPS persentil ≤3/≤16/≤84/≤96 → Sangat Rendah…Sangat tinggi (EPPS.xls BN15); IST subtes SW ≤80/≤94/≤99/≤104/≤118 → Sangat Rendah/Rendah/Sedang/Cukup/Tinggi/Sangat Tinggi (IST_Norma_Usia.xls W27); `Sofware IST.xlsx` sheet USIA B53–B57 hanya daftar label Baik Sekali…Rendah tanpa batas angka; PAPI tidak punya kategori, hanya uraian teks per rentang nilai + 7 kelompok aspek (Arah kerja, Kepemimpinan, Aktivitas, Pergaulan, Gaya kerja, Sifat, Ketaatan — Papi.xls U15–U33); Kraepelin.xls tidak punya kategori sama sekali (level di DB berasal dari "data simulasi n=117" di seeder, bukan patokan) |
+| Verifikasi | Bidang dipasang sementara ke semua dimensi (rollback): 58/7 EPPS 0 aspek, 16/18 IST 0, 23/18 PAP 0, 69/7 KRP 4 aspek C/C/BS/BS = level tersimpan. Test Kraepelin kini membandingkan kategori dengan level tersimpan per dimensi (logika Fix #31 gagal di sini). `php artisan test` 43/43 hijau |
+| Pelajaran | Jangan menghitung ulang kategori yang sudah ditetapkan skoring — pakai hasilnya. Test kategori harus membandingkan nilai yang diharapkan, bukan sekadar "huruf valid" |
+| Log Keyword | psikogram terbalik, Janker, Tianker, Keajegan, Ketelitian, KraepelinLevelSeeder, ambang, level_id, KATEGORI_PSIKOGRAM, patokan zip, bidang laporan |
+| Deploy | Tanpa migrasi. Psikogram tetap kosong sampai `dimensi_bidang_laporan` diisi |
+
+---
+
+### Fix #31 — Psikogram laporan hasil tes selalu kosong: dicocokkan dengan nama tampilan alat, bidang laporan belum dikonfigurasi
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-10-16 |
+| File | `app/Http/Controllers/Admin/HasilTesController.php` (`hitungPsikogram`, `loadBidangMap`, `cariSkor`, `hitungBerdasarkanTipe`; `injectHasilEpps` + constructor `FormatHasilEppsService` dihapus), test baru `tests/Feature/PsikogramHasilTesTest.php` |
+| Masalah | Seksi Psikogram di detail/print/pdf tidak pernah tampil. Repro data nyata (`buildHasilTesData`): 58/7 EPPS, 16/18 IST, 23/18 PAP, 69/7 KRP → semua 5 bidang berisi 0 aspek |
+| Akar | (1) `cariSkor()` hanya mencocokkan bila `$namaAlat === 'EPPS'`, padahal nama di DB "EPPS (Edwards Personal Preference Schedule)" — alat lain tak pernah dicocokkan sama sekali; `loadBidangMap()` dikunci per nama tampilan dan tidak membawa `kode_dimensi`. (2) **Data**: `bidang_laporan` = 0 baris, `dimensi_bidang_laporan` = 0 baris; tidak ada seeder maupun UI untuk mengisinya. (3) Ambang kategori dibaca dari label level `rendah/kurang/cukup/baik`; ambang yang hilang jadi `PHP_INT_MAX`, sehingga dimensi tanpa level itu dikategorikan palsu. Uji dengan semua dimensi dipasang sementara: IST 10/10 "R", PAP 27/27 "R", EPPS 15 "K" + 1 "R" (IST/PAP tak punya `level_dimensi`; EPPS berlabel Sangat Rendah…Sangat Tinggi) |
+| Fix | Peta bidang dikunci `alat_tes.kode`, konfigurasi membawa `kode_dimensi`, `cariSkor()` mencocokkan `kode_dimensi` (cadangan: nama dimensi) untuk semua alat. Kategori psikogram hanya dihitung bila level R/K/C/B lengkap; selain itu aspek dilewati (tidak dikarang). `injectHasilEpps()` dihapus: tidak pernah jalan dan 16/16 skornya identik dengan `FormatHasilEppsService` (dicek di Fix #30). **Pemetaan dimensi → bidang laporan TIDAK diisi** — harus ditentukan psikolog/HR |
+| Verifikasi | `PsikogramHasilTesTest` (3 test, data nyata + konfigurasi dalam transaksi): KRP 69/7 dipasang ke "Sikap Kerja" → 4/4 aspek tampil di detail & print dengan kategori R/K/C/B/BS (C:1, R:2, BS:1); EPPS 58/7 dipasang → 0 aspek (bukan 16 kategori palsu); tanpa konfigurasi → kosong. `php artisan test` 43/43 hijau. Data nyata saat ini tetap tanpa psikogram karena `dimensi_bidang_laporan` kosong |
+| Pelajaran | Jangan pernah mencocokkan data dengan nama tampilan — pakai `kode`. Nilai bawaan `?? PHP_INT_MAX` di ambang kategori menghasilkan kategori palsu yang tampak sah; lebih baik "tidak ada kategori". Fitur yang bergantung pada tabel konfigurasi harus dicek isinya (`count()`), bukan hanya kodenya |
+| Log Keyword | psikogram kosong, bidang_laporan, dimensi_bidang_laporan, cariSkor, loadBidangMap, injectHasilEpps, nama_alat_tes === 'EPPS', ambang_r, PHP_INT_MAX, level_dimensi |
+| Deploy | Tanpa migrasi. Psikogram baru muncul setelah `dimensi_bidang_laporan` diisi dan dimensi punya level R/K/C/B/BS |
+
+---
+
+### Fix #30 — Hasil Tes: "pilih semua" mencetak peserta semua sesi, peserta bernama sama tergabung, tombol palsu, UI tidak konsisten
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-10-16 |
+| File | `resources/views/admin/hasil-tes/{index,detail}.blade.php` (tulis ulang), `app/Http/Controllers/Admin/HasilTesController.php` (`index`, `jabatan()`, `kode` & `status_pengerjaan` di data laporan, 404 untuk bukan peserta sesi), test baru `tests/Feature/HasilTesHalamanTest.php`. `print.blade.php`, `pdf.blade.php` dan partial laporan tidak diubah |
+| Masalah | (1) Centang "pilih semua" memilih `allRowIds` = peserta dari **semua** sesi (termasuk yang belum selesai), lalu "Cetak PDF Terpilih" membuka satu jendela per peserta → puluhan tab/popup diblokir. (2) Tab Per Peserta mengelompokkan berdasarkan **nama**, jadi dua akun bernama sama tergabung dan tombolnya menuju akun yang salah. (3) Tombol mati: Filter Lanjutan, Filter Dept, Export Semua, paginasi palsu 1/2/3. (4) Index memuat semua sesi + semua peserta lalu menyembunyikan dengan `x-show` (26 tabel di DOM); "Menampilkan 10 dari 8 peserta" karena memakai `jumlah_peserta` yang melenceng. (5) `/admin/hasil-tes/{sesi}/{user}` untuk user yang bukan peserta sesi tetap merender laporan kosong, dan simpan catatan mengembalikan "berhasil" tanpa menyimpan apa pun. (6) Detail menyuntik CSS global `table, td, th` ke seluruh halaman admin; jQuery + Select2 dari CDN hanya untuk satu dropdown; hex lepas, `Swal` |
+| Akar | Index dibangun sebagai satu halaman Alpine untuk semua data; kunci kelompok memakai nama tampilan, bukan id |
+| Fix | Index server-side: `?sesi=` memuat peserta satu sesi saja (bawaan: sesi terbaru yang punya peserta selesai), `?tab=peserta&cari=` mengelompokkan per `user_id` dan mencari nama/email. Per sesi: pemilih sesi (select biasa, label "n/m selesai"), info sesi + tautan Kelola sesi, ringkasan (peserta, selesai, ditandai integritas, penyelesaian + kode alat), tabel peserta dengan avatar, departemen/posisi, badge status & jumlah log mencurigakan; centang hanya untuk peserta Selesai di sesi itu, "Unduh n PDF" mengunduh berurutan lewat tautan unduhan (bukan popup). Detail: kepala (kembali ke sesi, avatar, tombol Cetak & Unduh PDF), peringatan integritas, kartu Ringkasan evaluasi, Psikogram (tabel x-ui, bidang sensitif tetap dikunci), satu kartu per alat tes berisi partial laporan yang sama dengan print/pdf (dibungkus `overflow-x-auto`), panel samping Identitas + lompat ke alat tes, Kesimpulan HR, Integritas tes. `PesertaSesiTes` dicari dengan `firstOrFail()` sehingga bukan peserta → 404 |
+| Verifikasi | Test: untuk 26 sesi, `?sesi=` memuat tepat peserta sesi itu; tab peserta 1 kartu per akun dan total baris = jumlah `peserta_sesi_tes`; cari menyaring nama/email; detail semua peserta Selesai = 200; user bukan peserta → 404 (GET & POST catatan); simpan catatan tersimpan. Browser superadmin: sesi 58 → 1 peserta, 1 centang, URL PDF `/admin/hasil-tes/58/7/pdf`; sesi 1 → 10 peserta, 2 selesai (20%). Detail EPPS 58/7, PAPI 23/18, Kraepelin 69/7, IST 16/18 menampilkan partial masing-masing dan ringkasan. 375px & 1440px: 0 elemen melewati layar di 6 halaman. Console error 0. `php artisan test` 40/40, 3.254 assertion |
+| Pelajaran | Kunci pengelompokan selalu id, bukan nama tampilan. "Pilih semua" harus memakai himpunan yang sedang tampil, bukan seluruh dataset di memori. `injectHasilEpps()` dan `cariSkor()` membandingkan nama alat dengan `'EPPS'` persis, padahal namanya "EPPS (Edwards …)" — injeksi tidak pernah jalan (dicek: 16/16 skor identik dengan `FormatHasilEppsService`, jadi tidak berdampak) dan psikogram bidang selalu kosong; dibiarkan, perlu ditinjau terpisah |
+| Log Keyword | hasil tes, cetak pdf terpilih, pilih semua, per peserta nama sama, select2, jquery, laporan detail, psikogram, catatan HR, 404 bukan peserta, injectHasilEpps |
+| Deploy | `npm run build`, `php artisan view:clear` |
+
+---
+
 ### Fix #29 — Penjadwalan Tes: peserta selesai bisa dihapus (hasil hilang), calon peserta termasuk akun ditolak, jumlah_peserta melenceng, UI tidak konsisten
 
 | Field | Detail |

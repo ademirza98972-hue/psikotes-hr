@@ -9,6 +9,7 @@ use App\Models\HasilKolomGrid;
 use App\Models\HasilSkorPeserta;
 use App\Models\PesertaSesiTes;
 use App\Models\SesiTes;
+use App\Models\User;
 use App\Services\FormatHasilEppsService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -17,69 +18,60 @@ use Illuminate\View\View;
 
 class HasilTesController extends Controller
 {
-    public function __construct(private FormatHasilEppsService $eppsService) {}
-
     public function index(Request $request): View
     {
-        $selectedSesiId = $request->integer('sesi');
+        $tab = $request->query('tab') === 'peserta' ? 'peserta' : 'sesi';
+        $cari = trim((string) $request->query('cari', ''));
+        $relasiPeserta = ['user.dataKaryawan.departemen', 'user.dataKaryawan.posisi', 'user.profilKandidat.posisi.departemen', 'alatTes'];
 
-        $sesiList = SesiTes::with([
-            'departemen',
-            'alatTes',
-            'pesertaSesiTesRecords' => fn ($q) => $q
-                ->with(['user.dataKaryawan.departemen', 'user.dataKaryawan.posisi', 'user.profilKandidat.posisi.departemen', 'alatTes'])
-                ->withCount(['logAktivitas as log_mencurigakan_count' => fn ($q) => $q->where('mencurigakan', true)]),
-        ])
-            ->orderByDesc('tanggal_mulai')
-            ->get();
+        $daftarSesi = SesiTes::withCount([
+            'pesertaSesiTesRecords as peserta_count',
+            'pesertaSesiTesRecords as selesai_count' => fn ($q) => $q->where('status_pengerjaan', 'Selesai'),
+        ])->orderByDesc('tanggal_mulai')->get();
 
-        $penjadwalan = $sesiList->map(fn($sesi) => [
-            'id'                 => $sesi->id,
-            'nama_sesi'          => $sesi->nama_sesi,
-            'status'             => $sesi->status,
-            'status_display'     => $sesi->status_display,
-            'departemen_terkait' => $sesi->departemen->pluck('nama_departemen')->join(', ') ?: '—',
-            'tanggal_mulai'      => $sesi->tanggal_mulai,
-            'tanggal_selesai'    => $sesi->tanggal_selesai,
-            'jumlah_peserta'     => $sesi->jumlah_peserta,
-        ])->all();
+        $sesi = null;
+        $peserta = collect();
+        $perPeserta = collect();
 
-        if (!$selectedSesiId && $sesiList->isNotEmpty()) {
-            $selectedSesiId = $sesiList->first(fn($s) => $s->pesertaSesiTesRecords->isNotEmpty())?->id
-                ?? $sesiList->first()->id;
+        if ($tab === 'sesi') {
+            // Bawaan: sesi terbaru yang sudah punya peserta selesai
+            $sesi = $daftarSesi->firstWhere('id', $request->integer('sesi'))
+                ?? $daftarSesi->firstWhere('selesai_count', '>', 0)
+                ?? $daftarSesi->first();
+            $sesi?->load(['departemen', 'alatTes']);
+            $peserta = $sesi
+                ? PesertaSesiTes::where('sesi_tes_id', $sesi->id)
+                    ->with($relasiPeserta)
+                    ->withCount(['logAktivitas as log_mencurigakan_count' => fn ($q) => $q->where('mencurigakan', true)])
+                    ->get()
+                    ->filter(fn ($p) => $p->user)
+                    ->sortBy(fn ($p) => ($p->status_pengerjaan === 'Selesai' ? '0' : '1') . $p->user->name)
+                    ->values()
+                : collect();
+        } else {
+            $perPeserta = PesertaSesiTes::with(array_merge($relasiPeserta, ['sesiTes']))
+                ->whereHas('sesiTes')
+                ->whereHas('user', fn ($q) => $q->when($cari !== '', fn ($q) => $q->where(fn ($q) => $q
+                    ->where('name', 'like', "%{$cari}%")->orWhere('email', 'like', "%{$cari}%"))))
+                ->get()
+                ->groupBy('user_id')
+                ->map(fn ($baris) => ['user' => $baris->first()->user, 'sesi' => $baris->sortByDesc(fn ($p) => $p->sesiTes->tanggal_mulai)->values()])
+                ->sortBy(fn ($x) => $x['user']->name)
+                ->values();
         }
 
-        $hasilTes = [];
-        foreach ($sesiList as $sesi) {
-            foreach ($sesi->pesertaSesiTesRecords as $peserta) {
-                $user = $peserta->user;
-                if (!$user) {
-                    continue;
-                }
+        return view('admin.hasil-tes.index', compact('tab', 'cari', 'daftarSesi', 'sesi', 'peserta', 'perPeserta'));
+    }
 
-                $dk = $user->dataKaryawan;
-                $departemen = $dk?->departemen?->nama_departemen ?? $user->profilKandidat?->posisi?->departemen?->nama_departemen ?? '—';
-                $posisi     = $dk?->posisi?->nama_posisi ?? $user->profilKandidat?->posisi?->nama_posisi ?? '—';
+    /** [departemen, posisi]: karyawan dari data karyawan, kandidat dari posisi yang dilamar. */
+    public static function jabatan(User $user): array
+    {
+        $dk = $user->dataKaryawan;
 
-                $alatTesKode = $peserta->alatTes?->pluck('kode')->join(', ') ?: '—';
-
-                $hasilTes[] = [
-                    'sesi_id'            => $sesi->id,
-                    'peserta_id'         => $user->id,
-                    'nama_peserta'       => $user->name,
-                    'departemen'         => $departemen,
-                    'posisi'             => $posisi,
-                    'jenis_peserta'      => ucfirst($user->tipe_akun ?? '—'),
-                    'status_pengerjaan'  => $peserta->status_pengerjaan,
-                    'tanggal_pengerjaan' => $peserta->tanggal_pengerjaan,
-                    'hasil_alat_tes'     => [],
-                    'alat_tes_kode'           => $alatTesKode,
-                    'log_mencurigakan_count'  => $peserta->log_mencurigakan_count ?? 0,
-                ];
-            }
-        }
-
-        return view('admin.hasil-tes.index', compact('hasilTes', 'penjadwalan', 'selectedSesiId'));
+        return [
+            $dk?->departemen?->nama_departemen ?? $user->profilKandidat?->posisi?->departemen?->nama_departemen,
+            $dk?->posisi?->nama_posisi ?? $user->profilKandidat?->posisi?->nama_posisi,
+        ];
     }
 
     private function buildHasilTesData(int $sesiId, int $pesertaId): array
@@ -89,7 +81,7 @@ class HasilTesController extends Controller
 
         $pesertaSesi = PesertaSesiTes::where('user_id', $pesertaId)
             ->where('sesi_tes_id', $sesiId)
-            ->first();
+            ->firstOrFail();
 
         $currentUser = auth()->user();
         $bisaLihatSensitif = $currentUser->hasIzin('hasil_tes.lihat_sensitif');
@@ -108,6 +100,7 @@ class HasilTesController extends Controller
             'tanggal_cetak'      => now()->toDateString(),
             'tanggal_pengerjaan' => $pesertaSesi?->tanggal_pengerjaan,
             'catatan_hr'         => $pesertaSesi?->catatan_hr,
+            'status_pengerjaan'  => $pesertaSesi->status_pengerjaan,
             'peserta_id'         => $pesertaId,
             'hasil_alat_tes'     => [],
         ];
@@ -137,6 +130,7 @@ class HasilTesController extends Controller
 
             $hasilAlatTes[] = [
                 'nama_alat_tes'            => $alatTes->nama,
+                'kode'                     => $alatTes->kode,
                 'format_dasar'             => $alatTes->format_dasar,
                 'durasi_pengerjaan_aktual' => '—',
                 'skor_ringkas'             => $skorRingkas,
@@ -168,7 +162,7 @@ class HasilTesController extends Controller
             }
         }
 
-        $hasilTes['hasil_alat_tes'] = $this->injectHasilEpps($hasilAlatTes, $pesertaId, $sesiId);
+        $hasilTes['hasil_alat_tes'] = $hasilAlatTes;
         $psikogram = $this->hitungPsikogram($hasilTes['hasil_alat_tes']);
         $hasilTes['ringkasan'] = $this->susunRingkasan($hasilTes['hasil_alat_tes']);
 
@@ -187,7 +181,7 @@ class HasilTesController extends Controller
         extract($this->buildHasilTesData($sesiId, $pesertaId));
 
         return view('admin.hasil-tes.detail', compact(
-            'hasilTes', 'sesi', 'psikogram', 'bisaLihatSensitif', 'logMencurigakan'
+            'hasilTes', 'sesi', 'user', 'psikogram', 'bisaLihatSensitif', 'logMencurigakan'
         ));
     }
 
@@ -265,40 +259,12 @@ class HasilTesController extends Controller
 
         PesertaSesiTes::where('sesi_tes_id', $sesiId)
             ->where('user_id', $pesertaId)
+            ->firstOrFail()
             ->update(['catatan_hr' => $request->input('catatan_hr')]);
 
         return redirect()
             ->route('admin.hasil-tes.detail', [$sesiId, $pesertaId])
             ->with($this::FLASH_SUCCESS, 'Catatan HR berhasil disimpan.');
-    }
-
-    protected function injectHasilEpps(array $hasilAlatPeserta, int $userId, int $sesiId): array
-    {
-        if (!collect($hasilAlatPeserta)->contains('nama_alat_tes', 'EPPS')) {
-            return $hasilAlatPeserta;
-        }
-
-        $eppsRows = $this->eppsService
-            ->formatHasilEppsUntukTampilan($userId, $sesiId);
-
-        if ($eppsRows->isEmpty()) {
-            return $hasilAlatPeserta;
-        }
-
-        $skorRingkasBaru = $eppsRows->map(function (array $row) {
-            return [
-                'dimensi'     => $row['dimensi'],
-                'skor_mentah' => $row['skor_mentah'],
-                'skor_skala'  => $row['skor_persentil'],
-                'kategori'    => $row['kategori'],
-            ];
-        })->all();
-
-        return collect($hasilAlatPeserta)->map(fn($alat) =>
-            ($alat['nama_alat_tes'] ?? null) === 'EPPS'
-                ? array_merge($alat, ['skor_ringkas' => $skorRingkasBaru])
-                : $alat
-        )->all();
     }
 
     /**
@@ -381,6 +347,14 @@ class HasilTesController extends Controller
         return $kalimat;
     }
 
+    /** Label level_dimensi yang setara skala psikogram R/K/C/B/BS. */
+    private const KATEGORI_PSIKOGRAM = ['rendah' => 'R', 'kurang' => 'K', 'cukup' => 'C', 'baik' => 'B', 'baik sekali' => 'BS'];
+
+    /**
+     * Psikogram per bidang laporan. Kategori diambil dari level yang sudah ditetapkan saat skoring
+     * (hasil_skor_peserta.level_id) — bukan dihitung ulang dari ambang, karena sebagian dimensi
+     * berskala terbalik (Kraepelin Keajegan/Ketelitian: skor kecil = Baik Sekali).
+     */
     protected function hitungPsikogram(array $hasilAlatPeserta): array
     {
         $bidangMap = $this->loadBidangMap();
@@ -394,51 +368,19 @@ class HasilTesController extends Controller
         ];
 
         foreach ($hasilAlatPeserta as $alat) {
-            $namaAlat = $alat['nama_alat_tes'] ?? '';
-            if (!isset($bidangMap[$namaAlat])) {
-                continue;
-            }
-
-            $skorRingkas = $alat['skor_ringkas'] ?? [];
-            if (!is_array($skorRingkas) || empty($skorRingkas)) {
-                continue;
-            }
-
-            foreach ($bidangMap[$namaAlat] as $konfigurasi) {
-                $skorItem = $this->cariSkor($skorRingkas, $konfigurasi, $namaAlat);
-                if (!$skorItem) {
+            foreach ($bidangMap[$alat['kode'] ?? ''] ?? [] as $konfigurasi) {
+                $skorItem = $this->cariSkor($alat['skor_ringkas'] ?? [], $konfigurasi);
+                $kategori = self::KATEGORI_PSIKOGRAM[strtolower($skorItem['kategori'] ?? '')] ?? null;
+                if ($kategori === null || !array_key_exists($konfigurasi['bidang'], $psikogram)) {
                     continue;
                 }
 
-                $skorNilai = $this->ambilSkorNumeric($skorItem, $konfigurasi);
-                if ($skorNilai === null) {
-                    continue;
-                }
-
-                $kategori = $this->hitungBerdasarkanTipe(
-                    $konfigurasi['tipe_kategori'],
-                    $skorNilai,
-                    $konfigurasi
-                );
-                if ($kategori === null) {
-                    continue;
-                }
-
-                $aspek = [
-                    'nama_dimensi'      => $konfigurasi['nama_dimensi'],
-                    'deskripsi_aspek'   => $konfigurasi['deskripsi_aspek'],
-                    'kategori_hasil'    => $kategori,
-                    'sumber_alat_tes'   => $namaAlat,
+                $psikogram[$konfigurasi['bidang']][] = [
+                    'nama_dimensi'    => $konfigurasi['nama_dimensi'],
+                    'deskripsi_aspek' => $konfigurasi['deskripsi_aspek'],
+                    'kategori_hasil'  => $kategori,
+                    'sumber_alat_tes' => $alat['nama_alat_tes'] ?? '',
                 ];
-
-                if ($konfigurasi['bidang'] === 'Sensitif' && isset($skorItem['skor_t'])) {
-                    $aspek['skor_t'] = $skorItem['skor_t'];
-                }
-
-                $bidang = $konfigurasi['bidang'];
-                if (array_key_exists($bidang, $psikogram)) {
-                    $psikogram[$bidang][] = $aspek;
-                }
             }
         }
 
@@ -446,58 +388,40 @@ class HasilTesController extends Controller
     }
 
     /**
-     * Muat konfigurasi bidang psikogram dari DB: untuk setiap alat tes aktif,
-     * kumpulkan semua dimensinya beserta bidang_laporan dan level_threshold-nya.
+     * Dimensi alat tes aktif yang sudah dipetakan ke bidang laporan (dimensi_bidang_laporan)
+     * dan levelnya berskala psikogram.
      *
-     * @return array ['NamaAlat' => [['nama_dimensi'=>..., 'bidang'=>..., 'tipe_kategori'=>..., 'ambang_*'=>...], ...]]
+     * @return array ['KODE_ALAT' => [['kode_dimensi'=>..., 'nama_dimensi'=>..., 'deskripsi_aspek'=>..., 'bidang'=>...], ...]]
      */
     protected function loadBidangMap(): array
     {
         $alatAktif = \App\Models\AlatTes::where('is_aktif', true)
-            ->whereNull('deleted_at')
-            ->with(['dimensiAlatTes' => fn($q) => $q->with(['bidangLaporan.bidangLaporan', 'levelDimensi'])->orderBy('urutan')])
-            ->get(['id', 'nama']);
+            ->with(['dimensiAlatTes' => fn($q) => $q->whereHas('bidangLaporan')->with(['bidangLaporan.bidangLaporan', 'levelDimensi'])->orderBy('urutan')])
+            ->get(['id', 'kode']);
 
         $map = [];
         foreach ($alatAktif as $alat) {
-            $dimensinya = $alat->dimensiAlatTes;
+            // Hanya dimensi berskala Rendah…Baik Sekali; skala lain (EPPS Sangat Rendah…Sangat Tinggi, IST tanpa level) tidak dikarang
+            $berskalaPsikogram = fn (DimensiAlatTes $dim) => $dim->levelDimensi->isNotEmpty()
+                && $dim->levelDimensi->every(fn ($l) => isset(self::KATEGORI_PSIKOGRAM[strtolower($l->label)]));
 
-            if ($dimensinya->isEmpty()) {
-                continue;
-            }
-
-            $map[$alat->nama] = $dimensinya->map(function (DimensiAlatTes $dim) {
-                $bidang = $dim->bidangLaporan->first()?->bidangLaporan->nama ?? '';
-                $tipe = $dim->tipe_kategori ?? 'psikogram';
-
-                $thresholds = [];
-                foreach ($dim->levelDimensi as $level) {
-                    $label = strtolower($level->label);
-                    if ($label === 'rendah')          $thresholds['ambang_r'] = (float) $level->skor_max;
-                    if ($label === 'kurang')          $thresholds['ambang_k'] = (float) $level->skor_max;
-                    if ($label === 'cukup')           $thresholds['ambang_c'] = (float) $level->skor_max;
-                    if ($label === 'baik')            $thresholds['ambang_b'] = (float) $level->skor_max;
-                    if ($label === 'baik sekali')     $thresholds['ambang_bs'] = (float) $level->skor_max;
-                }
-
-                return array_merge([
-                    'nama_dimensi'    => $dim->nama_dimensi,
-                    'deskripsi_aspek' => $dim->deskripsi_aspek,
-                    'bidang'          => $bidang,
-                    'tipe_kategori'   => $tipe,
-                ], $thresholds);
-            })->toArray();
+            $map[$alat->kode] = $alat->dimensiAlatTes->filter($berskalaPsikogram)->map(fn (DimensiAlatTes $dim) => [
+                'kode_dimensi'    => $dim->kode_dimensi,
+                'nama_dimensi'    => $dim->nama_dimensi,
+                'deskripsi_aspek' => $dim->deskripsi_aspek,
+                'bidang'          => $dim->bidangLaporan->first()?->bidangLaporan?->nama ?? '',
+            ])->all();
         }
 
         return $map;
     }
 
-    protected function cariSkor(array $skorRingkas, array $konfigurasi, string $namaAlat): ?array
+    protected function cariSkor(array $skorRingkas, array $konfigurasi): ?array
     {
         foreach ($skorRingkas as $score) {
             $match = false;
 
-            if ($namaAlat === 'EPPS' && isset($score['dimensi'])) {
+            if (isset($score['dimensi'])) {
                 $parts = explode(' - ', trim($score['dimensi']), 2);
                 $kodeDimensi = trim($parts[0] ?? '');
                 $namaDimensi = trim($parts[1] ?? '');
@@ -513,38 +437,6 @@ class HasilTesController extends Controller
             if ($match) {
                 return $score;
             }
-        }
-
-        return null;
-    }
-
-    protected function ambilSkorNumeric(array $skorItem, array $konfigurasi): ?float
-    {
-        if (isset($skorItem['skor_skala']))    return (float) $skorItem['skor_skala'];
-        if (isset($skorItem['skor_t']))        return (float) $skorItem['skor_t'];
-        if (isset($skorItem['skor_mentah']))   return (float) $skorItem['skor_mentah'];
-        foreach ($skorItem as $val) {
-            if (is_numeric($val)) return (float) $val;
-        }
-        return null;
-    }
-
-    protected function hitungBerdasarkanTipe(string $tipeKategori, float $skor, array $konfigurasi): ?string
-    {
-        if ($tipeKategori === 'psikogram') {
-            if ($skor <= ($konfigurasi['ambang_r'] ?? PHP_INT_MAX)) return 'R';
-            if ($skor <= ($konfigurasi['ambang_k'] ?? PHP_INT_MAX)) return 'K';
-            if ($skor <= ($konfigurasi['ambang_c'] ?? PHP_INT_MAX)) return 'C';
-            if ($skor <= ($konfigurasi['ambang_b'] ?? PHP_INT_MAX)) return 'B';
-            return 'BS';
-        }
-
-        if ($tipeKategori === 'klinis') {
-            $ambangNormal          = $konfigurasi['ambang_normal']          ?? PHP_INT_MAX;
-            $ambangPerluPerhatian = $konfigurasi['ambang_perlu_perhatian'] ?? PHP_INT_MAX;
-            if ($skor >= $ambangPerluPerhatian) return 'Signifikan';
-            if ($skor >= $ambangNormal)         return 'Perlu Perhatian';
-            return 'Normal';
         }
 
         return null;

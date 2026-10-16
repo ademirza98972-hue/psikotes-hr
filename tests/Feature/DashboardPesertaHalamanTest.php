@@ -56,6 +56,35 @@ class DashboardPesertaHalamanTest extends TestCase
             ->assertDontSee('ALAT_NONAKTIF');
     }
 
+    public function test_instruksi_mengikuti_pengaturan_alat_tes_admin(): void
+    {
+        $peserta = User::where('tipe_akun', 'kandidat')->where('status', 'aktif')->firstOrFail();
+        $epps = AlatTes::where('kode', 'EPPS')->firstOrFail();
+        $pap = AlatTes::where('kode', 'PAP')->firstOrFail();
+        $epps->update(['durasi_total_menit' => 45, 'batas_waktu_per_soal_aktif' => false]);
+        // 90 soal x 10 dtk = 15 menit < batas total 30 menit -> yang berlaku 15 menit
+        $pap->update(['durasi_total_menit' => 30, 'batas_waktu_per_soal_aktif' => true, 'batas_waktu_per_soal_detik' => 10]);
+
+        $sesi = SesiTes::create(['nama_sesi' => 'SESI_INSTRUKSI', 'status' => 'Aktif', 'tanggal_mulai' => today(),
+            'tanggal_selesai' => today()->addDay(), 'jumlah_peserta' => 1, 'jumlah_selesai' => 0]);
+        PesertaSesiTes::create(['user_id' => $peserta->id, 'sesi_tes_id' => $sesi->id, 'status_pengerjaan' => 'Belum Mengerjakan'])
+            ->alatTes()->attach([$epps->id, $pap->id]);
+
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/instruksi")->assertOk()
+            ->assertSeeInOrder(['EPPS', $epps->soal()->count() . ' soal', 'Maks. 45 menit', 'Boleh kembali ke soal sebelumnya',
+                'PAP', $pap->soal()->count() . ' soal', 'Maks. 15 menit', '10 detik per soal', 'Tidak bisa kembali'])
+            ->assertSee('maks. 60 menit total')
+            ->assertSee('window.tukarHalamanTes', false)
+            ->assertDontSee('50 soal');
+
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/panduan-epps")->assertOk()
+            ->assertSee($epps->soal()->count() . ' soal')
+            ->assertSee('Batas waktu 45 menit')
+            ->assertSee('Boleh kembali')
+            ->assertSee('data-panduan-form', false)
+            ->assertSee('window.tukarHalamanTes', false);
+    }
+
     public function test_tanpa_sesi_tampil_kosong(): void
     {
         $peserta = User::where('tipe_akun', 'kandidat')->where('status', 'aktif')->firstOrFail();

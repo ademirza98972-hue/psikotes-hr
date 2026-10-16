@@ -1,5 +1,6 @@
 {{-- Monitor integritas tes: fullscreen enforcement + activity logging --}}
 {{-- Requires $sesiId in scope (auto-inherited from parent view) --}}
+@include('peserta._tukar_halaman_tes')
 <script>
 (function () {
     // Bersihkan listener dari instance _monitor_tes sebelumnya (setelah AJAX swap)
@@ -155,43 +156,10 @@
 
             isNavigating = true; // tandai agar beforeunload tidak mencatat sebagai mencurigakan
 
-            var fd = new FormData(pandForm);
-            fetch(pandForm.action, { method: 'POST', body: fd, credentials: 'same-origin', redirect: 'follow' })
-                .then(function (res) {
-                    return res.text().then(function (html) { return { html: html, url: res.url }; });
-                })
-                .then(function (data) {
-                    var doc = new DOMParser().parseFromString(data.html, 'text/html');
-
-                    // Cek apakah target pakai layout yang sama (ada Alpine / sidebar)
-                    // Kraepelin standalone tidak punya x-data atau aside
-                    var samLayout = doc.body.querySelector('[x-data], #soal-main, aside');
-                    if (!samLayout) {
-                        // Target beda layout (kraepelin standalone) — navigasi biasa
-                        window.location.href = data.url;
-                        return;
-                    }
-
-                    history.pushState({}, doc.title || '', data.url);
-                    document.title = doc.title || '';
-                    document.body.innerHTML = doc.body.innerHTML;
-
-                    // Re-eksekusi inline scripts di body baru (termasuk _monitor_tes baru)
-                    Array.from(document.body.querySelectorAll('script')).forEach(function (s) {
-                        var ns = document.createElement('script');
-                        if (s.src) { ns.src = s.src; ns.async = false; }
-                        else { ns.textContent = s.textContent; }
-                        s.parentNode.replaceChild(ns, s);
-                    });
-
-                    // Re-init Alpine untuk x-data directives
-                    if (window.Alpine) Alpine.initTree(document.body);
-                })
-                .catch(function () {
-                    // Fallback: submit normal
-                    sessionStorage.setItem('tes_auto_enter', '1');
-                    pandForm.submit();
-                });
+            window.tukarHalamanTes(
+                fetch(pandForm.action, { method: 'POST', body: new FormData(pandForm), credentials: 'same-origin', redirect: 'follow' }),
+                function () { pandForm.submit(); } // fallback: submit normal
+            );
         });
     }
 })();

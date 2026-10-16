@@ -130,7 +130,7 @@ class PengerjaanTesController extends Controller
         return "pengerjaan_tes.sesi_{$sesiId}.{$name}";
     }
 
-    private function getKodeSubtesIst(int $nomor): string
+    public static function getKodeSubtesIst(int $nomor): string
     {
         return match(true) {
             $nomor <= 20  => 'SE',
@@ -635,7 +635,7 @@ class PengerjaanTesController extends Controller
         $alatTes = \App\Models\AlatTes::where('kode', 'EPPS')->first();
         return view('peserta.panduan-epps', [
             'sesiId'  => $sesiId,
-            'alatTes' => $alatTes,
+            'info'    => $alatTes?->ringkasanPengerjaan(),
         ]);
     }
 
@@ -707,6 +707,25 @@ class PengerjaanTesController extends Controller
         return redirect()->route('peserta.tes.kerjakan', $sesiId);
     }
 
+    /** Simpan jawaban soal aktif bila peserta mengisinya. Mengembalikan false bila kosong. */
+    private function simpanJawabanTerisi(Request $request, int $sesiId, int $soalId, string $tipeFormat): bool
+    {
+        $isian = in_array($tipeFormat, ['isian_teks', 'isian_angka']);
+        $nilai = $request->input($isian ? 'jawaban_teks' : 'opsi_id');
+        if ($nilai === null || $nilai === '') {
+            return false;
+        }
+
+        JawabanPeserta::updateOrCreate(
+            ['user_id' => Auth::id(), 'sesi_tes_id' => $sesiId, 'soal_id' => $soalId],
+            $isian
+                ? ['jawaban_teks' => $nilai, 'opsi_dipilih_id' => null, 'waktu_jawab' => now()]
+                : ['opsi_dipilih_id' => (int) $nilai, 'jawaban_teks' => null, 'waktu_jawab' => now()]
+        );
+
+        return true;
+    }
+
     public function jawab(Request $request, int $sesiId)
     {
         $sesi = $this->getSesiById($sesiId);
@@ -750,32 +769,32 @@ class PengerjaanTesController extends Controller
             return redirect()->route('peserta.tes.kerjakan', $sesiId);
         }
 
+        // Pindah lewat daftar nomor / tombol Sebelumnya: simpan jawaban yang sudah dipilih (boleh kosong),
+        // lalu buka soal tujuan. Tidak berlaku untuk alat tes ber-timer per soal (wajib maju lewat Selanjutnya).
+        if ($request->filled('tujuan_step')) {
+            $tujuan = (int) $request->input('tujuan_step');
+            $timerPerSoal = (bool) \App\Models\AlatTes::where('kode', $kodeAlatTesAktif)->value('batas_waktu_per_soal_aktif');
+            $lintasSubtes = $kodeAlatTesAktif === 'IST' && isset($daftarSoalFlat[$tujuan])
+                && $this->getKodeSubtesIst($soal['nomor'] ?? 0) !== $this->getKodeSubtesIst($daftarSoalFlat[$tujuan]['soal']['nomor'] ?? 0);
+            if (! isset($daftarSoalFlat[$tujuan]) || $timerPerSoal || $lintasSubtes) {
+                return redirect()->route('peserta.tes.kerjakan', $sesiId)->with('error', $lintasSubtes
+                    ? 'Tidak dapat pindah ke subtes lain. Selesaikan subtes saat ini terlebih dahulu sesuai urutan.'
+                    : 'Tidak dapat berpindah ke soal tersebut.');
+            }
+            Session::forget($this->sessionKey($sesiId, 'timer_per_soal_' . $soalId));
+            $this->simpanJawabanTerisi($request, $sesiId, $soalId, $tipeFormat);
+            Session::put($this->sessionKey($sesiId, 'current_step'), $tujuan);
+
+            return redirect()->route('peserta.tes.kerjakan', $sesiId);
+        }
+
         Session::forget($this->sessionKey($sesiId, 'timer_per_soal_' . $soalId));
 
         $timerExpired = $request->boolean('timer_expired');
-
-        if (in_array($tipeFormat, ['isian_teks', 'isian_angka'])) {
-            $jawabanTeks = $request->input('jawaban_teks');
-            if (!$timerExpired && ($jawabanTeks === null || $jawabanTeks === '')) {
-                return redirect()->route('peserta.tes.kerjakan', $sesiId)->with('error', 'Silakan isi jawaban terlebih dahulu.');
-            }
-            if ($jawabanTeks !== null && $jawabanTeks !== '') {
-                JawabanPeserta::updateOrCreate(
-                    ['user_id' => Auth::id(), 'sesi_tes_id' => $sesiId, 'soal_id' => $soalId],
-                    ['jawaban_teks' => $jawabanTeks, 'opsi_dipilih_id' => null, 'waktu_jawab' => now()]
-                );
-            }
-        } else {
-            $opsiId = $request->input('opsi_id');
-            if (!$timerExpired && ($opsiId === null || $opsiId === '')) {
-                return redirect()->route('peserta.tes.kerjakan', $sesiId)->with('error', 'Silakan pilih jawaban terlebih dahulu.');
-            }
-            if ($opsiId !== null && $opsiId !== '') {
-                JawabanPeserta::updateOrCreate(
-                    ['user_id' => Auth::id(), 'sesi_tes_id' => $sesiId, 'soal_id' => $soalId],
-                    ['opsi_dipilih_id' => (int) $opsiId, 'jawaban_teks' => null, 'waktu_jawab' => now()]
-                );
-            }
+        $kosong = ! $this->simpanJawabanTerisi($request, $sesiId, $soalId, $tipeFormat);
+        if ($kosong && ! $timerExpired) {
+            $pesan = in_array($tipeFormat, ['isian_teks', 'isian_angka']) ? 'Silakan isi jawaban terlebih dahulu.' : 'Silakan pilih jawaban terlebih dahulu.';
+            return redirect()->route('peserta.tes.kerjakan', $sesiId)->with('error', $pesan);
         }
 
         $nextStep = $currentStep + 1;

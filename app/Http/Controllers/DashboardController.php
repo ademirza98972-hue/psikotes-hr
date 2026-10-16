@@ -289,31 +289,14 @@ class DashboardController extends Controller
             abort(403, 'Sesi tes belum aktif.');
         }
 
-        $startDate = Carbon::parse($sesi->tanggal_mulai);
-        $endDate = Carbon::parse($sesi->tanggal_selesai);
-        $today = Carbon::now()->startOfDay();
+        $alatTes = $pesertaSesi->alatTes()->withCount('soal')->with('dimensiAlatTes')->get();
+        $kodeAlatTes = $alatTes->pluck('kode')->toArray();
 
-        if ($today > $endDate) {
-            $statusPengerjaan = 'Selesai';
-        } elseif ($today >= $startDate) {
-            $statusPengerjaan = 'Sedang Berjalan';
-        } else {
-            $statusPengerjaan = 'Belum Mengerjakan';
-        }
+        $daftarAlatTesDenganDetail = $alatTes->map(fn (AlatTes $alat) => $alat->ringkasanPengerjaan())->all();
 
-        $kodeAlatTes = $pesertaSesi->alatTes->pluck('kode')->toArray();
-
-        $daftarAlatTesDenganDetail = [];
-        foreach ($kodeAlatTes as $kodeAlat) {
-            $alat = AlatTes::where('kode', $kodeAlat)->first();
-            $daftarAlatTesDenganDetail[] = [
-                'nama_alat_tes' => $alat ? $alat->nama : $this->getNamaAlatTesFull($kodeAlat),
-                'kode_alat_tes' => $kodeAlat,
-                'durasi_menit'  => $alat->durasi_total_menit ?? 60,
-                'jumlah_soal'   => $alat->jumlah_soal ?? 50,
-                'format_dasar'  => $alat->format_dasar ?? 'Pilihan Ganda',
-            ];
-        }
+        $user = auth()->user();
+        $butuhTanggalLahir = in_array('IST', $kodeAlatTes, true)
+            && ! ($user->dataKaryawan?->tanggal_lahir ?? $user->profilKandidat?->tanggal_lahir);
 
         return view('peserta.instruksi', [
             'nama_sesi' => $sesi->nama_sesi,
@@ -321,27 +304,14 @@ class DashboardController extends Controller
             'daftarAlatTesDenganDetail' => $daftarAlatTesDenganDetail,
             'departemen_terkait' => $sesi->departemen->pluck('nama_departemen')->join(', '),
             'sesiId' => $sesi->id,
+            'butuhTanggalLahir' => $butuhTanggalLahir,
         ]);
     }
 
-    /**
-     * Dapatkan nama lengkap alat tes berdasarkan kode
-     */
-    private function getNamaAlatTesFull(string $kode): string
-    {
-        $alat = AlatTes::where('kode', $kode)->first();
-        return $alat ? $alat->nama : $kode;
-    }
-
-    /**
-     * Placeholder untuk halaman pengerjaan tes (sedang dikerjakan)
-     * Akan diisi nanti ketika module tes sudah lengkap
-     */
     public function panduan(): View
     {
-        $alatTes = AlatTes::where('is_aktif', true)
-            ->orderBy('nama')
-            ->get(['kode', 'nama', 'deskripsi', 'format_dasar', 'durasi_total_menit', 'jumlah_soal']);
+        $alatTes = AlatTes::where('is_aktif', true)->withCount('soal')->with('dimensiAlatTes')->orderBy('nama')->get()
+            ->map(fn (AlatTes $alat) => (object) ($alat->ringkasanPengerjaan() + ['deskripsi' => $alat->deskripsi]));
 
         return view('peserta.panduan', ['alatTes' => $alatTes]);
     }

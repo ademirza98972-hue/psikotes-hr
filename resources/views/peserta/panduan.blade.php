@@ -87,19 +87,19 @@
             <div class="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6 [&:not(:nth-child(2))]:border-t border-border">
                 <div class="min-w-0 space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
-                        <x-ui.badge variant="outline" class="font-mono">{{ $alat->kode }}</x-ui.badge>
-                        <p class="text-sm font-semibold">{{ $alat->nama }}</p>
+                        <x-ui.badge variant="outline" class="font-mono">{{ $alat->kode_alat_tes }}</x-ui.badge>
+                        <p class="text-sm font-semibold">{{ $alat->nama_alat_tes }}</p>
                     </div>
                     @if ($alat->deskripsi)
                         <p class="text-xs leading-relaxed text-muted-foreground">{{ $alat->deskripsi }}</p>
                     @endif
                 </div>
                 <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    @if ($alat->durasi_total_menit)
-                        <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">timer</span>{{ $alat->durasi_total_menit }} menit</span>
+                    @if ($alat->durasi_menit)
+                        <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">timer</span>maks. {{ $alat->durasi_menit }} menit</span>
                     @endif
                     @if ($alat->jumlah_soal)
-                        <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">format_list_numbered</span>{{ $alat->jumlah_soal }} soal</span>
+                        <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">format_list_numbered</span>{{ $alat->jumlah_soal }} {{ $alat->satuan_soal }}</span>
                     @endif
                     @if ($alat->format_dasar)
                         <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">category</span>{{ $alat->format_dasar }}</span>

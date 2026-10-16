@@ -4,6 +4,38 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #39 — Pengerjaan soal: jawaban hilang bila peserta pindah lewat daftar nomor / tombol Sebelumnya
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-10-17 |
+| File | `app/Http/Controllers/PengerjaanTesController.php` (`jawab()` terima `tujuan_step`, helper `simpanJawabanTerisi`), `resources/views/peserta/pengerjaan-soal.blade.php` (input `tujuan-step`, `data-tujuan-step` di nomor & Sebelumnya, `onNavClick`), 2 test baru di `tests/Feature/PengerjaanSoalTampilanTest.php` |
+| Masalah | Jawaban hanya disimpan lewat tombol Selanjutnya (POST `jawab`). Peserta yang memilih jawaban lalu klik nomor lain atau Sebelumnya kehilangan pilihannya, karena link itu GET `?step=` / `?prev=1` tanpa mengirim form. |
+| Akar | Navigasi nomor dan Sebelumnya adalah link biasa, terpisah dari form jawaban. `jawab()` selalu maju +1 dan menolak jawaban kosong. |
+| Fix | Bila alat tes tidak memakai timer per soal, klik nomor/Sebelumnya mengisi `tujuan_step` lalu mengirim form lewat AJAX yang sama. `jawab()` menyimpan jawaban bila terisi (boleh kosong), lalu set `current_step` ke tujuan. Server tetap menolak `tujuan_step` untuk alat tes ber-timer per soal dan untuk lintas subtes IST. Alat tes ber-timer per soal tetap hanya maju lewat Selanjutnya. |
+| Verifikasi | Test: EPPS pilih opsi + `tujuan_step=5` → baris `jawaban_peserta` tersimpan, soal 6 terbuka; pindah tanpa jawaban → tidak ada error dan tidak ada baris; PAP (timer per soal) + `tujuan_step` → error, jawaban tidak tersimpan, tetap soal 1. Suite 72/72. Browser (sesi sementara, sudah dihapus): pilih A di soal 1 → klik nomor 10 → "1 terjawab", nomor 1 hijau; pilih B di soal 10 → Sebelumnya → soal 9, "2 terjawab". |
+| Pelajaran | Setiap jalur pindah soal harus lewat endpoint yang menyimpan jawaban. Link GET hanya cadangan tanpa JS. |
+| Log Keyword | `tujuan_step`, `simpanJawabanTerisi`, `data-tujuan-step` |
+| Deploy | Tanpa migrasi. `npm run build`. |
+
+---
+
+### Fix #38 — Instruksi Tes & Panduan: jumlah soal/durasi angka karangan (50 soal, 60 menit), peraturan tidak sesuai mesin tes
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-10-17 |
+| File | `app/Http/Controllers/DashboardController.php` (`instruksi`, `panduan`, method baru `ringkasanAlatTes`, hapus `getNamaAlatTesFull`), `app/Http/Controllers/PengerjaanTesController.php` (`getKodeSubtesIst` jadi `public static`), `resources/views/peserta/instruksi.blade.php` (tulis ulang x-ui), `resources/views/peserta/panduan.blade.php`, 1 test baru di `tests/Feature/DashboardPesertaHalamanTest.php` |
+| Masalah | Instruksi EPPS tampil "50 soal · 60 menit" padahal bank berisi 225 soal. Kolom `alat_tes.jumlah_soal` NULL untuk keempat alat tes, jadi fallback `?? 50` selalu tampil. IST tampil 90 menit (`durasi_total_menit`) padahal timer nyata per subtes = 4140 dtk ≈ 69 menit. PAP/KRP dengan timer per soal 15 dtk berakhir jauh sebelum batas total (90×15 dtk ≈ 23 mnt, 50×15 dtk ≈ 13 mnt). Peraturan mengklaim "pilihan jawaban diacak" (opsi tidak diacak) dan "halaman tertutup otomatis" (tidak ada). |
+| Akar | Controller membaca kolom statis + angka fallback, bukan aturan yang dipakai `PengerjaanTesController` (jumlah soal = isi bank, IST = `dimensi_alat_tes.durasi_detik` per subtes default 420, timer per soal pindah otomatis). |
+| Fix | `ringkasanAlatTes()`: jumlah = `withCount('soal')` (satuan "kolom" untuk Grid), durasi IST = jumlah durasi subtes yang punya soal, non-IST = `durasi_total_menit` dipotong `jumlah × detik_per_soal` bila timer per soal aktif, navigasi (bebas / dalam subtes / maju saja) mengikuti aturan mesin. Halaman panduan memakai helper yang sama. Peraturan ditulis ulang sesuai `_monitor_tes` + `pengerjaan-soal`. Tambah peringatan tanggal lahir bila sesi berisi IST. |
+| Verifikasi | Test: EPPS diset 45 mnt → "Maks. 45 menit" + 225 soal; PAP 30 mnt + 10 dtk/soal → "Maks. 15 menit", "Tidak bisa kembali"; tidak ada "50 soal". Suite 69/69. Browser: sesi 58 (EPPS) tampil 225 soal / 60 mnt; sesi 69 (KRP) 50 kolom / 13 mnt; tombol Mulai tetap nonaktif (`pointer-events: none`) sampai checkbox dicentang. |
+| Pelajaran | Angka yang ditampilkan ke peserta harus dihitung dari sumber yang sama dengan mesin tes. Kolom `alat_tes.jumlah_soal` tidak dipakai mesin dan selalu NULL, jadi jangan dibaca. |
+| Log Keyword | `peserta.tes.instruksi`, `ringkasanAlatTes`, `durasi_detik`, `batas_waktu_per_soal_detik` |
+| Deploy | Tanpa migrasi. `npm run build`. |
+
+---
+
 ### Fix #37 — Profil Saya: admin/staff dapat pesan "berhasil" padahal data diri tidak tersimpan, tanggal lahir masa depan diterima
 
 | Field | Detail |

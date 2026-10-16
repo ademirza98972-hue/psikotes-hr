@@ -26,6 +26,11 @@ class Posisi extends Model
         return $this->belongsTo(Departemen::class);
     }
 
+    public function kandidat(): HasMany
+    {
+        return $this->hasMany(ProfilKandidat::class, 'posisi_id');
+    }
+
     public function karyawan(): HasMany
     {
         return $this->hasMany(DataKaryawan::class, 'posisi_id');

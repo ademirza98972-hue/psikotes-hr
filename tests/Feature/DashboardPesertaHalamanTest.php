@@ -44,6 +44,18 @@ class DashboardPesertaHalamanTest extends TestCase
             ->assertDontSee('SESI_DRAFT');
     }
 
+    public function test_panduan_tampilkan_aturan_dan_hanya_alat_tes_aktif(): void
+    {
+        $peserta = User::where('tipe_akun', 'kandidat')->where('status', 'aktif')->firstOrFail();
+        $aktif = AlatTes::where('is_aktif', true)->firstOrFail();
+        $nonaktif = AlatTes::where('id', '!=', $aktif->id)->firstOrFail();
+        $nonaktif->update(['is_aktif' => false, 'nama' => 'ALAT_NONAKTIF']);
+
+        $this->actingAs($peserta)->get('/peserta/panduan')->assertOk()
+            ->assertSeeInOrder(['Alur Pengerjaan', 'Aturan Selama Tes', 'Wajib layar penuh', 'Jenis Tes', $aktif->nama])
+            ->assertDontSee('ALAT_NONAKTIF');
+    }
+
     public function test_tanpa_sesi_tampil_kosong(): void
     {
         $peserta = User::where('tipe_akun', 'kandidat')->where('status', 'aktif')->firstOrFail();

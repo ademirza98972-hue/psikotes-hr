@@ -16,6 +16,21 @@ use Illuminate\Support\Facades\Session;
 
 class PengerjaanTesController extends Controller
 {
+    /**
+     * Daftar hafalan subtes ME. Huruf = kode kelompok yang dipakai kunci & opsi soal ME
+     * (soal 157: kata berawalan A -> ARCA -> D/Kesenian). Dipakai halaman hafalan dan label opsi soal ME.
+     */
+    public const HAFALAN_ME = [
+        'A' => ['BUNGA', ['SOKA', 'LARAT', 'FLAMBOYAN', 'YASMIN', 'DAHLIA']],
+        'B' => ['PERKAKAS', ['WAJAN', 'JARUM', 'KIKIR', 'CANGKUL', 'PALU']],
+        'C' => ['BURUNG', ['ITIK', 'ELANG', 'WALET', 'TEKUKUR', 'NURI']],
+        'D' => ['KESENIAN', ['QUINTET', 'ARCA', 'OPERA', 'UKIRAN', 'GAMELAN']],
+        'E' => ['BINATANG', ['RUSA', 'MUSANG', 'BERUANG', 'HARIMAU', 'ZEBRA']],
+    ];
+
+    /** Lama fase hafalan ME (detik), terpisah dari waktu menjawab soal ME. */
+    public const DURASI_HAFALAN_ME = 180;
+
     public function __construct(private ScoringEngineService $scoringService) {}
 
     private function getSesiById(int $sesiId): ?array
@@ -652,13 +667,31 @@ class PengerjaanTesController extends Controller
         return redirect()->route('peserta.tes.kerjakan', $sesiId);
     }
 
+    /**
+     * Data panduan satu subtes IST dari DB (bukan angka tetap): jumlah soal, durasi timer subtes
+     * (dimensi_alat_tes.durasi_detik, default 420 dtk seperti di kerjakan()), dan urutan subtes.
+     */
+    private function infoSubtesIst(string $kodeSubtes): array
+    {
+        $ist = \App\Models\AlatTes::where('kode', 'IST')->first();
+        $perSubtes = $ist ? $ist->soal()->pluck('nomor')->countBy(fn ($n) => self::getKodeSubtesIst((int) $n)) : collect();
+        $urutan = collect(['SE', 'WA', 'AN', 'GE', 'RA', 'ZR', 'FA', 'WU', 'ME'])->filter(fn ($k) => $perSubtes->has($k))->values();
+        $dimensi = $ist?->dimensiAlatTes()->where('kode_dimensi', $kodeSubtes)->first();
+
+        return [
+            'urutanSubtes' => $urutan->all(),
+            'jumlahSoal' => $perSubtes[$kodeSubtes] ?? 0,
+            'durasiDetik' => (int) ($dimensi?->durasi_detik ?? 420),
+        ];
+    }
+
     public function panduanIst(int $sesiId, string $kodeSubtes)
     {
         $sesi = $this->getSesiById($sesiId);
         if (!$sesi) return redirect()->route('peserta.dashboard');
         $valid = ['SE','WA','AN','GE','RA','ZR','FA','WU'];
         if (!in_array($kodeSubtes, $valid)) return redirect()->route('peserta.tes.kerjakan', $sesiId);
-        return view('peserta.panduan-ist-subtes', ['sesiId' => $sesiId, 'kodeSubtes' => $kodeSubtes]);
+        return view('peserta.panduan-ist-subtes', ['sesiId' => $sesiId, 'kodeSubtes' => $kodeSubtes] + $this->infoSubtesIst($kodeSubtes));
     }
 
     public function panduanIstMulai(int $sesiId, string $kodeSubtes)
@@ -673,7 +706,11 @@ class PengerjaanTesController extends Controller
         if (!$sesi) {
             return redirect()->route('peserta.dashboard');
         }
-        return view('peserta.hafalan-me', ['sesiId' => $sesiId]);
+        // Setelah fase hafalan selesai, daftar kata tidak boleh dibuka lagi lewat URL
+        if (Session::get($this->sessionKey($sesiId, 'me_hafalan_selesai'))) {
+            return redirect()->route('peserta.tes.kerjakan', $sesiId);
+        }
+        return view('peserta.hafalan-me', ['sesiId' => $sesiId] + $this->infoSubtesIst('ME'));
     }
 
     public function hafalanMeSelesai(Request $request, int $sesiId)

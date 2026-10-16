@@ -3,6 +3,16 @@
 @php
     $grupAlat = collect($daftar_nomor_soal)->groupBy('kode_alat_tes');
     $soalAlatIni = $grupAlat[$kode_alat_tes] ?? collect();
+    // IST: subtes dikerjakan terpisah dan tidak bisa saling pindah, jadi nomor, progres,
+    // dan daftar soal hanya untuk subtes yang sedang berjalan
+    if ($is_ist && ! empty($kode_subtes_timer)) {
+        $soalAlatIni = $soalAlatIni
+            ->filter(fn ($i) => \App\Http\Controllers\PengerjaanTesController::getKodeSubtesIst((int) $i['nomor_soal']) === $kode_subtes_timer)
+            ->values();
+        $grupAlat = collect([$kode_alat_tes => $soalAlatIni]);
+    }
+    $nomorTampil = ($soalAlatIni->search(fn ($i) => $i['is_current']) ?: 0) + 1;
+    $totalTampil = $soalAlatIni->count() ?: $soal_total;
     $terjawab = $soalAlatIni->where('sudah_dijawab', true)->count();
     $totalIni = max($soalAlatIni->count(), 1);
     $soalIniTerjawab = (bool) ($soalAlatIni->firstWhere('is_current', true)['sudah_dijawab'] ?? false);
@@ -160,7 +170,7 @@
             <input type="hidden" name="soal_id" value="{{ $soal_data['id'] }}">
             <div class="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
                 <div class="flex items-center justify-between gap-3 border-b border-border px-5 py-3 sm:px-7">
-                    <p class="text-sm font-semibold">Soal {{ $soal_nomor }} <span class="font-normal text-muted-foreground">dari {{ $soal_total }}</span></p>
+                    <p class="text-sm font-semibold">@if ($is_ist && ! empty($kode_subtes_timer))<span class="font-mono text-muted-foreground">{{ $kode_subtes_timer }}</span> · @endif Soal {{ $nomorTampil }} <span class="font-normal text-muted-foreground">dari {{ $totalTampil }}</span></p>
                     @if($soalIniTerjawab)
                         <x-ui.badge variant="success"><span class="material-symbols-outlined text-[14px]">check</span>Sudah dijawab</x-ui.badge>
                     @endif
@@ -187,12 +197,21 @@
                         @if(!empty($teks_tampil))
                             <p class="mb-6 text-base font-medium leading-relaxed sm:text-lg">{{ $teks_tampil }}</p>
                         @endif
+                        @php
+                            // Opsi soal ME berupa huruf kelompok hafalan (A–E); tampilkan nama kelompoknya
+                            $kelompokMe = ($kode_subtes_timer ?? null) === 'ME' ? \App\Http\Controllers\PengerjaanTesController::HAFALAN_ME : [];
+                        @endphp
                         <div class="space-y-3">
                             @foreach($soal_data['opsi'] as $opsi)
+                                @php
+                                    $hurufOpsi = strtoupper(trim($opsi['teks']));
+                                    $labelMe = $kelompokMe[$hurufOpsi][0] ?? null;
+                                    $hurufTampil = $labelMe ? $hurufOpsi : $huruf($loop->index);
+                                @endphp
                                 <label class="group flex cursor-pointer items-center gap-4 rounded-xl border-2 border-border bg-card px-4 py-3 transition-colors hover:border-primary/40 hover:bg-primary/[0.03] has-checked:border-primary has-checked:bg-primary/10 has-checked:shadow-sm has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
-                                    <input type="radio" name="opsi_id" value="{{ $opsi['id'] }}" @checked($saved_answer == $opsi['id']) class="sr-only" />
-                                    <span class="flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-border text-sm font-bold text-muted-foreground transition-colors group-has-checked:border-primary group-has-checked:bg-primary group-has-checked:text-primary-foreground">{{ $huruf($loop->index) }}</span>
-                                    <span class="text-base text-foreground">{{ $opsi['teks'] }}</span>
+                                    <input type="radio" name="opsi_id" value="{{ $opsi['id'] }}" data-pintasan="{{ $hurufTampil }}" @checked($saved_answer == $opsi['id']) class="sr-only" />
+                                    <span class="flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-border text-sm font-bold text-muted-foreground transition-colors group-has-checked:border-primary group-has-checked:bg-primary group-has-checked:text-primary-foreground">{{ $hurufTampil }}</span>
+                                    <span class="text-base text-foreground">{{ $labelMe ? ucfirst(strtolower($labelMe)) : $opsi['teks'] }}</span>
                                 </label>
                             @endforeach
                         </div>
@@ -270,7 +289,7 @@
 
                     @if($pakaiPintasan)
                         <p class="hidden text-xs text-muted-foreground md:block">
-                            Pintasan: tekan <x-ui.kbd>{{ $huruf(0) }}</x-ui.kbd>–<x-ui.kbd>{{ $huruf(max(count($soal_data['opsi']) - 1, 0)) }}</x-ui.kbd> untuk memilih
+                            Pintasan: tekan huruf pilihan (<x-ui.kbd>A</x-ui.kbd>, <x-ui.kbd>B</x-ui.kbd>, …) untuk memilih
                         </p>
                     @endif
                     @if($is_last_soal_subtes ?? false)
@@ -689,10 +708,12 @@
         var k = e.key.toLowerCase();
         var idx = /^[a-e]$/.test(k) ? k.charCodeAt(0) - 97 : (/^[1-5]$/.test(k) ? parseInt(k, 10) - 1 : -1);
         var opsi = document.querySelectorAll('#form-jawaban input[name=opsi_id]');
-        if (idx < 0 || !opsi[idx]) return;
+        // Opsi berlabel huruf sendiri (soal ME) dipilih menurut hurufnya, selain itu menurut urutan
+        var target = document.querySelector('#form-jawaban input[name=opsi_id][data-pintasan="' + k.toUpperCase() + '"]') || opsi[idx];
+        if (idx < 0 || !target) return;
         e.preventDefault();
-        opsi[idx].checked = true;
-        opsi[idx].focus({ preventScroll: true });
+        target.checked = true;
+        target.focus({ preventScroll: true });
     }
 
     // Nomor soal aktif selalu terlihat di panel daftar soal

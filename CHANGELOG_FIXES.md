@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #42 — IST: opsi soal ME hanya huruf tanpa kelompok, ME tanpa instruksi, panduan RA salah, durasi subtes ditulis mati
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-10-17 |
+| File | `app/Http/Controllers/PengerjaanTesController.php` (konstanta `HAFALAN_ME`, `DURASI_HAFALAN_ME`, helper `infoSubtesIst`, guard `hafalanMe`), `resources/views/peserta/panduan-ist-subtes.blade.php`, `resources/views/peserta/hafalan-me.blade.php`, `resources/views/peserta/pengerjaan-soal.blade.php`, 2 test baru di `tests/Feature/PengerjaanSoalTampilanTest.php` |
+| Masalah | (1) Opsi soal ME (157–176) di bank berupa huruf kelompok "D, A, C, E". Kunci soal 157 = d (ARCA → Kesenian), tetapi peserta hanya melihat huruf tanpa nama kelompok, jadi soal tidak bisa dijawab bermakna. (2) Subtes ME langsung membuka daftar hafalan dan waktu 3 menit berjalan tanpa instruksi. Daftar juga bisa dibuka lagi lewat URL `/hafalan-me` saat menjawab. (3) Panduan RA menyuruh "centang digit", padahal soal RA bertipe `isian_angka` (ketik angka). (4) Durasi dan jumlah soal di panduan subtes ditulis mati, tidak mengikuti `dimensi_alat_tes.durasi_detik` yang dipakai timer. (5) Halaman soal IST menampilkan "Soal 1 dari 176" dan 176 nomor walaupun subtes lain tidak bisa dibuka. |
+| Akar | Daftar hafalan hanya ada di view hafalan dan tidak dipakai saat menampilkan opsi ME. View panduan memakai teks statis. |
+| Fix | `HAFALAN_ME` jadi satu sumber (huruf → kelompok → kata) untuk halaman hafalan dan label opsi ME. Opsi tampil "D · Kesenian", dan tombol huruf memilih opsi menurut hurufnya (`data-pintasan`). Halaman ME diberi fase instruksi dulu: timer hafalan baru jalan setelah "Tampilkan Daftar Kata". `hafalanMe()` dialihkan ke soal bila hafalan sudah selesai. Panduan subtes membaca jumlah soal & durasi dari DB, dilengkapi urutan subtes, contoh, dan aturan per subtes. Teks RA diperbaiki. Nomor, progres, dan daftar soal IST hanya untuk subtes aktif. |
+| Verifikasi | Test: RA durasi 330 dtk → "5 menit 30 detik", tanpa kata "centang"; soal ME menampilkan label kelompok untuk tiap `data-pintasan`; `/hafalan-me` setelah selesai → redirect. Suite 78/78. Browser (sesi sementara, sudah dihapus): panduan SE → soal "SE · Soal 1 dari 20", 20 nomor; timer SE habis → pindah ke panduan WA lewat body-swap (dokumen sama, layar penuh tidak lepas), langkah SE tercentang. Halaman ME: instruksi dulu, lalu daftar 25 kata dengan timer 2:59. |
+| Pelajaran | Teks panduan harus dibaca dari data yang sama dengan mesin tes. Opsi yang berupa kode harus dilabeli di halaman soal. Catatan data: sebagian soal ME hanya punya 4 dari 5 huruf kelompok sebagai opsi. Ini perlu dicek di Bank Soal. |
+| Log Keyword | `HAFALAN_ME`, `infoSubtesIst`, `data-pintasan`, `hafalan-me` |
+| Deploy | Tanpa migrasi. `npm run build`. |
+
+---
+
 ### Fix #41 — Kraepelin: ketikan di detik akhir kolom hilang, layar "membeku" ~1 detik saat ganti kolom
 
 | Field | Detail |

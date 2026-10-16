@@ -1,13 +1,10 @@
-@extends('layouts.peserta', ['judulHalaman' => 'Panduan IST — ' . $kodeSubtes, 'modeFokus' => true])
+@extends('layouts.peserta', ['judulHalaman' => 'Panduan IST — Subtes ' . $kodeSubtes, 'modeFokus' => true])
 
 @php
-$info = [
+$panduan = [
     'SE' => [
         'judul'   => 'SE — Melengkapi Kalimat',
-        'durasi'  => '7 menit',
-        'jumlah'  => '20 soal',
         'icon'    => 'format_quote',
-        'warna'   => 'blue',
         'instruksi' => 'Setiap soal berupa kalimat yang belum selesai. Satu kata hilang di bagian akhir. Pilih <strong>satu kata</strong> dari 5 pilihan yang paling tepat melengkapi kalimat itu.',
         'catatan' => 'Pilih kata yang membuat kalimat paling logis dan bermakna.',
         'contoh'  => [
@@ -27,10 +24,7 @@ $info = [
     ],
     'WA' => [
         'judul'   => 'WA — Pilihan Kata',
-        'durasi'  => '8 menit',
-        'jumlah'  => '20 soal',
         'icon'    => 'search',
-        'warna'   => 'violet',
         'instruksi' => 'Diberikan 5 kata. Empat kata memiliki kesamaan tertentu, sedangkan satu kata <strong>tidak memiliki kesamaan</strong> dengan keempat lainnya. Temukan kata yang berbeda itu.',
         'catatan' => 'Fokus pada sifat atau kategori yang dimiliki 4 kata — yang tidak masuk kategori itu adalah jawabannya.',
         'contoh'  => [
@@ -50,10 +44,7 @@ $info = [
     ],
     'AN' => [
         'judul'   => 'AN — Analogi Kata',
-        'durasi'  => '7 menit',
-        'jumlah'  => '20 soal',
         'icon'    => 'compare_arrows',
-        'warna'   => 'teal',
         'instruksi' => 'Diberikan tiga kata dengan pola <strong>A : B = C : ?</strong>. Kata pertama dan kedua memiliki hubungan tertentu. Temukan kata keempat yang memiliki hubungan <strong>sama</strong> dengan kata ketiga.',
         'catatan' => 'Tentukan dulu jenis hubungan antara kata pertama dan kedua, lalu terapkan pada kata ketiga.',
         'contoh'  => [
@@ -73,10 +64,7 @@ $info = [
     ],
     'GE' => [
         'judul'   => 'GE — Persamaan',
-        'durasi'  => '8 menit',
-        'jumlah'  => '16 soal',
         'icon'    => 'join',
-        'warna'   => 'amber',
         'instruksi' => 'Diberikan dua kata. Ketik <strong>satu kata</strong> yang mencakup pengertian kedua kata tersebut.',
         'catatan' => 'Cari kata yang paling umum (superordinat) yang mencakup keduanya. Jawab singkat — satu kata.',
         'contoh'  => [
@@ -96,33 +84,27 @@ $info = [
     ],
     'RA' => [
         'judul'   => 'RA — Soal Hitung',
-        'durasi'  => '10 menit',
-        'jumlah'  => '20 soal',
         'icon'    => 'calculate',
-        'warna'   => 'orange',
-        'instruksi' => 'Soal matematika berbentuk cerita. Hitung jawabannya, lalu masukkan <strong>digit-digit angka</strong> yang ada dalam jawaban itu.',
-        'catatan' => 'Urutan digit tidak perlu diperhatikan — cukup centang semua digit yang muncul dalam jawaban.',
+        'instruksi' => 'Soal hitungan berbentuk cerita. Hitung jawabannya, lalu <strong>ketik hasil akhirnya</strong> berupa angka.',
+        'catatan' => 'Ketik angkanya saja, tanpa titik, koma, atau satuan (Rp, km, dan sebagainya).',
         'contoh'  => [
             [
                 'soal'    => 'Sebatang pensil harganya Rp 25. Berapakah harga 3 batang?',
                 'pilihan' => [],
                 'kunci'   => -1,
-                'alasan'  => 'Jawaban: <strong>75</strong> — centang digit 7 dan 5.',
+                'alasan'  => 'Jawaban: <strong>75</strong>, ketik 75.',
             ],
             [
                 'soal'    => 'Husin bersepeda 15 km dalam 1 jam. Berapa km dalam 4 jam?',
                 'pilihan' => [],
                 'kunci'   => -1,
-                'alasan'  => 'Jawaban: <strong>60</strong> — centang digit 6 dan 0.',
+                'alasan'  => 'Jawaban: <strong>60</strong>, ketik 60.',
             ],
         ],
     ],
     'ZR' => [
         'judul'   => 'ZR — Deret Angka',
-        'durasi'  => '10 menit',
-        'jumlah'  => '20 soal',
         'icon'    => 'trending_up',
-        'warna'   => 'indigo',
         'instruksi' => 'Setiap soal berupa deret angka yang mengikuti pola tertentu. Temukan <strong>angka berikutnya</strong> yang melanjutkan pola deret.',
         'catatan' => 'Pola bisa berupa penjumlahan, pengurangan, perkalian, pembagian, atau kombinasinya.',
         'contoh'  => [
@@ -142,146 +124,161 @@ $info = [
     ],
     'FA' => [
         'judul'   => 'FA — Pilihan Gambar',
-        'durasi'  => '7 menit',
-        'jumlah'  => '20 soal',
         'icon'    => 'shapes',
-        'warna'   => 'rose',
         'instruksi' => 'Setiap soal menampilkan beberapa <strong>potongan bentuk</strong>. Dari 5 pilihan, temukan bentuk utuh yang bisa dibentuk dengan menyusun semua potongan itu — tanpa sisa dan tanpa ruang kosong.',
         'catatan' => 'Potongan boleh diputar, tapi tidak boleh dibalik (mirror). Bayangkan potongan disusun dalam pikiran.',
         'contoh'  => [],
     ],
     'WU' => [
         'judul'   => 'WU — Soal Kubus',
-        'durasi'  => '9 menit',
-        'jumlah'  => '20 soal',
         'icon'    => 'view_in_ar',
-        'warna'   => 'emerald',
         'instruksi' => 'Diberikan 5 kubus (a–e) dengan tanda berbeda di setiap sisi. Setiap soal menampilkan <strong>salah satu kubus</strong> dalam posisi berbeda. Tentukan kubus mana yang dimaksud.',
         'catatan' => 'Kubus bisa diputar atau digulingkan ke segala arah — perhatikan kombinasi tanda yang terlihat pada 3 sisi yang tampak.',
         'contoh'  => [],
     ],
 ];
 
-$d     = $info[$kodeSubtes];
-$warna = $d['warna'];
-// Gunakan inline hex agar Tailwind JIT tidak perlu compile class dinamis
-$warnaCss = match($warna) {
-    'blue'   => ['accent' => '#1d4ed8', 'bg' => '#eff6ff', 'text' => '#1d4ed8', 'border' => '#bfdbfe'],
-    'violet' => ['accent' => '#6d28d9', 'bg' => '#f5f3ff', 'text' => '#6d28d9', 'border' => '#ddd6fe'],
-    'teal'   => ['accent' => '#0f766e', 'bg' => '#f0fdfa', 'text' => '#0f766e', 'border' => '#99f6e4'],
-    'amber'  => ['accent' => '#b45309', 'bg' => '#fffbeb', 'text' => '#b45309', 'border' => '#fde68a'],
-    'orange' => ['accent' => '#c2410c', 'bg' => '#fff7ed', 'text' => '#c2410c', 'border' => '#fed7aa'],
-    'indigo' => ['accent' => '#3730a3', 'bg' => '#eef2ff', 'text' => '#3730a3', 'border' => '#c7d2fe'],
-    'rose'   => ['accent' => '#be123c', 'bg' => '#fff1f2', 'text' => '#be123c', 'border' => '#fecdd3'],
-    'emerald'=> ['accent' => '#065f46', 'bg' => '#ecfdf5', 'text' => '#065f46', 'border' => '#a7f3d0'],
-    default  => ['accent' => '#374151', 'bg' => '#f9fafb', 'text' => '#374151', 'border' => '#e5e7eb'],
+
+$d = $panduan[$kodeSubtes];
+$judul = trim(preg_replace('/^[A-Z]{2}\s*—\s*/u', '', $d['judul']));
+$menit = intdiv($durasiDetik, 60);
+$detikSisa = $durasiDetik % 60;
+$labelWaktu = $menit . ' menit' . ($detikSisa ? " {$detikSisa} detik" : '');
+$posisi = array_search($kodeSubtes, $urutanSubtes, true);
+
+// Bentuk jawaban mengikuti tipe_format soal di bank soal
+$bentuk = match ($kodeSubtes) {
+    'GE' => ['keyboard', 'Ketik satu kata'],
+    'RA', 'ZR' => ['pin', 'Ketik jawaban berupa angka'],
+    'FA', 'WU' => ['image', 'Pilih gambar a–e'],
+    default => ['radio_button_checked', 'Pilih 1 dari 5 jawaban'],
 };
+$aturanBentuk = match ($kodeSubtes) {
+    'GE' => ['keyboard', 'Satu kata saja', 'Ketik satu kata yang mencakup kedua kata, lalu tekan Selanjutnya.'],
+    'RA' => ['pin', 'Angka saja', 'Kolom jawaban hanya menerima angka. Hitung dulu, lalu ketik hasil akhirnya.'],
+    'ZR' => ['pin', 'Angka saja', 'Ketik satu angka yang melanjutkan deret.'],
+    'FA', 'WU' => ['image', 'Klik gambar pilihan', 'Klik salah satu gambar pilihan a–e di bawah soal.'],
+    default => ['keyboard', 'Klik atau tekan A–E', 'Klik salah satu pilihan, atau tekan huruf A–E di keyboard.'],
+};
+$aturan = [
+    ['timer', "Waktu subtes {$labelWaktu}", 'Waktu mulai berjalan setelah tombol Mulai ditekan. Saat habis, subtes berakhir otomatis dan soal yang belum dijawab dianggap kosong.'],
+    ['undo', 'Boleh pindah soal di subtes ini', 'Gunakan Sebelumnya atau daftar nomor untuk meninjau jawaban. Jawaban tersimpan saat pindah soal.'],
+    ['block', 'Tidak bisa kembali ke subtes sebelumnya', 'Subtes yang sudah selesai tidak bisa dibuka lagi.'],
+    ['checklist', 'Selesai lebih cepat?', "Tombol Selesaikan Subtes baru bisa dipakai setelah {$jumlahSoal} soal terjawab."],
+    $aturanBentuk,
+];
 @endphp
 
 @section('content')
-@php
-$accent = $warnaCss['accent'];
-$accentBg = $warnaCss['bg'];
-$accentText = $warnaCss['text'];
-$accentBorder = $warnaCss['border'];
-@endphp
-<div class="max-w-2xl mx-auto pb-8 space-y-5">
+<div class="mx-auto max-w-2xl space-y-5 pb-8">
 
-    {{-- Header --}}
-    <div>
-        <div class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 mb-3"
-             style="background:{{ $accentBg }};color:{{ $accentText }};border:1px solid {{ $accentBorder }}">
-            <span class="material-symbols-outlined text-[14px]">{{ $d['icon'] }}</span>
-            <span class="text-[11px] font-bold uppercase tracking-wider">IST — Subtes {{ $kodeSubtes }}</span>
-        </div>
-        <h2 class="text-[22px] font-semibold text-foreground">{{ $d['judul'] }}</h2>
-        <div class="flex items-center gap-3 mt-2">
-            <span class="inline-flex items-center gap-1 text-[12px] text-[#40484b]">
-                <span class="material-symbols-outlined text-[14px]">schedule</span>
-                {{ $d['durasi'] }}
-            </span>
-            <span class="text-[#c0c8cb]">·</span>
-            <span class="inline-flex items-center gap-1 text-[12px] text-[#40484b]">
-                <span class="material-symbols-outlined text-[14px]">quiz</span>
-                {{ $d['jumlah'] }}
-            </span>
-        </div>
-    </div>
-
-    {{-- Instruksi --}}
-    <div class="rounded-xl border border-[#e0e3e5] bg-white shadow-sm">
-        <div class="border-b border-[#e0e3e5] px-6 py-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-primary">Cara Pengerjaan</p>
-        </div>
-        <div class="px-6 py-5 space-y-3">
-            <p class="text-[14px] text-[#191c1e] leading-relaxed">{!! $d['instruksi'] !!}</p>
-            @if($d['catatan'])
-            <div class="rounded-lg px-4 py-3 flex items-start gap-2"
-                 style="background:{{ $accentBg }};border:1px solid {{ $accentBorder }}">
-                <span class="material-symbols-outlined text-[16px] shrink-0 mt-0.5"
-                      style="color:{{ $accentText }}">lightbulb</span>
-                <p class="text-[13px]" style="color:{{ $accentText }}">{{ $d['catatan'] }}</p>
-            </div>
-            @endif
-        </div>
-    </div>
-
-    {{-- Contoh --}}
-    @if(count($d['contoh']) > 0)
-    <div class="rounded-xl border border-[#e0e3e5] bg-white shadow-sm">
-        <div class="border-b border-[#e0e3e5] px-6 py-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-primary">Contoh</p>
-        </div>
-        <div class="divide-y divide-[#e0e3e5]">
-            @foreach($d['contoh'] as $i => $contoh)
-            <div class="px-6 py-5">
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-[#71787c] mb-3">Contoh {{ $i + 1 }}</p>
-
-                @if($contoh['soal'])
-                <p class="text-[15px] font-medium text-[#191c1e] mb-4">{{ $contoh['soal'] }}</p>
-                @endif
-
-                @if(count($contoh['pilihan']) > 0)
-                <div class="flex flex-wrap gap-2 mb-4">
-                    @foreach($contoh['pilihan'] as $j => $pil)
-                    @if($j === $contoh['kunci'])
-                    <span class="rounded-lg border px-3 py-1.5 text-sm font-semibold inline-flex items-center gap-1"
-                          style="background:{{ $accentBg }};color:{{ $accentText }};border-color:{{ $accentBorder }}">
-                        {{ chr(97 + $j) }}) {{ $pil }}
-                        <span class="material-symbols-outlined text-[12px]">check</span>
-                    </span>
-                    @else
-                    <span class="rounded-lg border border-[#e0e3e5] text-[#40484b] px-3 py-1.5 text-sm">
-                        {{ chr(97 + $j) }}) {{ $pil }}
-                    </span>
-                    @endif
-                    @endforeach
-                </div>
-                @endif
-
-                <div class="rounded-lg bg-[#f7f9fb] border border-[#e0e3e5] px-4 py-3 flex items-start gap-2">
-                    <span class="material-symbols-outlined text-[15px] text-primary shrink-0 mt-0.5">info</span>
-                    <p class="text-[13px] text-[#40484b] leading-relaxed">{!! $contoh['alasan'] !!}</p>
-                </div>
-            </div>
+    {{-- Urutan subtes --}}
+    @if ($posisi !== false)
+        <ol class="flex flex-wrap items-center gap-1.5" aria-label="Urutan subtes IST">
+            @foreach ($urutanSubtes as $i => $kode)
+                <li @class([
+                    'flex h-7 min-w-10 items-center justify-center gap-1 rounded-md border px-2 font-mono text-xs font-semibold',
+                    'border-primary bg-primary text-primary-foreground' => $i === $posisi,
+                    'border-primary/30 bg-primary/10 text-primary' => $i < $posisi,
+                    'border-border bg-card text-muted-foreground' => $i > $posisi,
+                ]) @if ($i === $posisi) aria-current="step" @endif>
+                    @if ($i < $posisi)<span class="material-symbols-outlined text-[14px]">check</span>@endif{{ $kode }}
+                </li>
             @endforeach
-        </div>
-    </div>
+        </ol>
     @endif
 
-    {{-- Tombol Mulai --}}
-    <form method="POST" action="{{ route('peserta.tes.panduan-ist-mulai', [$sesiId, $kodeSubtes]) }}"
-          data-panduan-form>
-        @csrf
-        <button type="submit"
-                class="w-full inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-[15px] font-semibold text-white shadow-sm transition-all active:scale-95"
-                style="background:{{ $accent }}">
-            <span class="material-symbols-outlined text-[18px]">play_arrow</span>
-            Mulai Subtes {{ $kodeSubtes }}
-        </button>
-        <p class="mt-2 text-center text-[11px] text-[#71787c]">
-            Timer {{ $d['durasi'] }} dimulai setelah tombol ini ditekan
+    <div class="space-y-2">
+        <x-ui.badge variant="outline" class="font-mono">IST · Subtes {{ $posisi !== false ? ($posisi + 1) . ' dari ' . count($urutanSubtes) : $kodeSubtes }}</x-ui.badge>
+        <h1 class="text-2xl font-semibold tracking-tight">{{ $kodeSubtes }} · {{ $judul }}</h1>
+        <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">format_list_numbered</span>{{ $jumlahSoal }} soal</span>
+            <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">timer</span>{{ $labelWaktu }}</span>
+            <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">{{ $bentuk[0] }}</span>{{ $bentuk[1] }}</span>
         </p>
+    </div>
+
+    {{-- CARA --}}
+    <x-ui.card class="overflow-hidden">
+        <div class="flex items-center gap-2 border-b border-border px-5 py-3">
+            <span class="material-symbols-outlined text-[18px] text-brand-teal">{{ $d['icon'] }}</span>
+            <h2 class="text-sm font-semibold">Cara Mengerjakan</h2>
+        </div>
+        <div class="space-y-4 p-5">
+            <p class="text-sm leading-relaxed">{!! $d['instruksi'] !!}</p>
+            @if ($d['catatan'])
+                <x-ui.alert icon="lightbulb" title="Tips">{{ $d['catatan'] }}</x-ui.alert>
+            @endif
+        </div>
+    </x-ui.card>
+
+    {{-- CONTOH --}}
+    @if (count($d['contoh']))
+        <x-ui.card class="overflow-hidden">
+            <div class="flex items-center gap-2 border-b border-border px-5 py-3">
+                <span class="material-symbols-outlined text-[18px] text-brand-teal">school</span>
+                <h2 class="text-sm font-semibold">Contoh</h2>
+            </div>
+            <div class="divide-y divide-border">
+                @foreach ($d['contoh'] as $i => $contoh)
+                    <div class="space-y-3 px-5 py-4">
+                        <p class="text-xs font-medium text-muted-foreground">Contoh {{ $i + 1 }}</p>
+                        @if ($contoh['soal'])
+                            <p class="text-base font-medium {{ $kodeSubtes === 'ZR' ? 'font-mono tracking-widest' : '' }}">{{ $contoh['soal'] }}</p>
+                        @endif
+                        @if (count($contoh['pilihan']))
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                @foreach ($contoh['pilihan'] as $j => $pil)
+                                    <div @class([
+                                        'flex items-center gap-3 rounded-lg border-2 px-3 py-2 text-sm',
+                                        'border-primary bg-primary/10 font-medium' => $j === $contoh['kunci'],
+                                        'border-border' => $j !== $contoh['kunci'],
+                                    ])>
+                                        <span @class([
+                                            'flex size-7 shrink-0 items-center justify-center rounded-md border-2 text-xs font-bold',
+                                            'border-primary bg-primary text-primary-foreground' => $j === $contoh['kunci'],
+                                            'border-border text-muted-foreground' => $j !== $contoh['kunci'],
+                                        ])>{{ chr(65 + $j) }}</span>
+                                        {{ $pil }}
+                                        @if ($j === $contoh['kunci'])<span class="material-symbols-outlined ml-auto text-[18px] text-primary">check_circle</span>@endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                        <p class="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                            <span class="material-symbols-outlined mt-0.5 text-[16px]">info</span><span>{!! $contoh['alasan'] !!}</span>
+                        </p>
+                    </div>
+                @endforeach
+            </div>
+        </x-ui.card>
+    @endif
+
+    {{-- ATURAN --}}
+    <x-ui.card class="overflow-hidden">
+        <div class="flex items-center gap-2 border-b border-border px-5 py-3">
+            <span class="material-symbols-outlined text-[18px] text-brand-teal">rule</span>
+            <h2 class="text-sm font-semibold">Aturan Subtes {{ $kodeSubtes }}</h2>
+        </div>
+        <ul class="divide-y divide-border">
+            @foreach ($aturan as [$ikon, $judulAturan, $teks])
+                <li class="flex gap-3 px-5 py-3.5">
+                    <span class="material-symbols-outlined mt-0.5 text-[18px] text-muted-foreground">{{ $ikon }}</span>
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium">{{ $judulAturan }}</p>
+                        <p class="text-xs leading-relaxed text-muted-foreground">{{ $teks }}</p>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    </x-ui.card>
+
+    <form method="POST" action="{{ route('peserta.tes.panduan-ist-mulai', [$sesiId, $kodeSubtes]) }}" data-panduan-form class="space-y-2">
+        @csrf
+        <x-ui.button type="submit" size="lg" class="w-full">
+            <span class="material-symbols-outlined">play_arrow</span>Mulai Subtes {{ $kodeSubtes }}
+        </x-ui.button>
+        <p class="text-center text-xs text-muted-foreground">Waktu {{ $labelWaktu }} mulai berjalan setelah tombol ini ditekan.</p>
     </form>
 
 </div>

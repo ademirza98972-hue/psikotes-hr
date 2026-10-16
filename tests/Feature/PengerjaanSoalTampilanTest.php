@@ -185,4 +185,53 @@ class PengerjaanSoalTampilanTest extends TestCase
             ->assertDontSee('?step=', false)       // nomor soal tidak bisa diklik
             ->assertDontSee('?prev=1', false);     // tidak ada tombol Sebelumnya
     }
+
+    private function sesiIst(): array
+    {
+        $peserta = User::where('tipe_akun', 'kandidat')->where('status', 'aktif')->whereHas('profilKandidat')->firstOrFail();
+        $peserta->profilKandidat->update(['tanggal_lahir' => '2000-01-01']);
+        $ist = AlatTes::where('kode', 'IST')->firstOrFail();
+        $sesi = SesiTes::create(['nama_sesi' => 'SESI_IST', 'status' => 'Aktif', 'tanggal_mulai' => today(),
+            'tanggal_selesai' => today()->addDay(), 'jumlah_peserta' => 1, 'jumlah_selesai' => 0]);
+        PesertaSesiTes::create(['user_id' => $peserta->id, 'sesi_tes_id' => $sesi->id, 'status_pengerjaan' => 'Belum Mengerjakan'])
+            ->alatTes()->attach($ist->id);
+
+        return [$peserta, $sesi, $ist];
+    }
+
+    public function test_panduan_subtes_ist_memakai_jumlah_dan_durasi_dari_db(): void
+    {
+        [$peserta, $sesi, $ist] = $this->sesiIst();
+        \App\Models\DimensiAlatTes::where('alat_tes_id', $ist->id)->where('kode_dimensi', 'RA')->update(['durasi_detik' => 330]);
+
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}")->assertRedirect("/peserta/tes/{$sesi->id}/panduan-ist/SE");
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/panduan-ist/SE")->assertOk()
+            ->assertSee('IST · Subtes 1 dari 9')->assertSee('20 soal')->assertSee('7 menit')
+            ->assertSee('Mulai Subtes SE')->assertSee('data-panduan-form', false);
+
+        // RA diisi dengan mengetik angka (isian_angka), bukan mencentang digit
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/panduan-ist/RA")->assertOk()
+            ->assertSee('5 menit 30 detik')->assertSee('Ketik jawaban berupa angka')->assertDontSee('centang');
+    }
+
+    public function test_subtes_me_ada_panduan_dan_opsi_berlabel_kelompok(): void
+    {
+        [$peserta, $sesi] = $this->sesiIst();
+
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/hafalan-me")->assertOk()
+            ->assertSeeInOrder(['Cara Mengerjakan', 'Aturan Subtes ME', 'Tampilkan Daftar Kata', 'QUINTET']);
+
+        $k = fn ($n) => "pengerjaan_tes.sesi_{$sesi->id}.{$n}";
+        $html = $this->actingAs($peserta)->withSession([$k('kode_alat_tes_aktif') => 'IST', $k('current_step') => 156, $k('me_hafalan_selesai') => true])
+            ->get("/peserta/tes/{$sesi->id}")->assertOk()->assertSee('Subtes ME')->assertSee('dari 20')->assertSee('0 terjawab · 20 belum')->getContent();
+        // Urutan soal ME diacak dan jumlah opsinya 4–5 huruf, jadi cek bentuknya, bukan huruf tertentu
+        preg_match_all('/data-pintasan="([A-E])"/', $html, $huruf);
+        $this->assertGreaterThanOrEqual(4, count($huruf[1]));
+        foreach ($huruf[1] as $h) {
+            $this->assertStringContainsString(ucfirst(strtolower(\App\Http\Controllers\PengerjaanTesController::HAFALAN_ME[$h][0])), $html);
+        }
+
+        // Daftar kata tidak bisa dibuka lagi setelah fase hafalan
+        $this->actingAs($peserta)->get("/peserta/tes/{$sesi->id}/hafalan-me")->assertRedirect("/peserta/tes/{$sesi->id}");
+    }
 }

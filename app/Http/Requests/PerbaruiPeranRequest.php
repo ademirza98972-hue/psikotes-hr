@@ -4,6 +4,8 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
+use App\Http\Controllers\Admin\PeranController;
+use App\Models\Peran;
 use Illuminate\Validation\Rule;
 
 class PerbaruiPeranRequest extends FormRequest
@@ -27,7 +29,8 @@ class PerbaruiPeranRequest extends FormRequest
                     ->whereNull('deleted_at'),
             ],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
-            'izin' => ['required', 'array', 'min:1'],
+            // Peran peserta (Kandidat/Karyawan) memang tanpa izin; controller mengosongkannya
+            'izin' => [Rule::requiredIf(! in_array(Peran::find($id)?->nama_peran, PeranController::PERAN_PESERTA, true)), 'array'],
             'izin.*' => [
                 'integer',
                 function ($attribute, $value, $fail) {

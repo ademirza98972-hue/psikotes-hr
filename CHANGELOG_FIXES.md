@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #33 — Peran & Izin: simpan peran mencabut izin kelola Alat Tes, peran Kandidat/Karyawan tak bisa diubah, nama peran sistem bisa diganti
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-10-16 |
+| File | `resources/views/admin/peran/index.blade.php` (tulis ulang), `app/Http/Controllers/Admin/PeranController.php`, `app/Http/Requests/PerbaruiPeranRequest.php`, test baru `tests/Feature/PeranHalamanTest.php` |
+| Masalah | (1) `kelompokkanIzin()` melewati prefix `kategori_tes`, jadi checkbox `kategori_tes.kelola` tidak pernah dirender. Setiap simpan peran mengirim izin tanpa itu dan `sync()` mencabutnya: repro simpan Admin HR apa adanya → `kategori_tes.kelola` hilang. Admin HR kehilangan tombol tambah/ubah/hapus alat tes, dimensi, dan norma (`alat-tes/index` memakai `hasIzin('kategori_tes.kelola')`). (2) `izin` wajib `min:1`, padahal peran Kandidat & Karyawan memang 0 izin → mengubah deskripsinya selalu gagal "Pilih minimal satu izin". (3) Nama Super Admin bisa diganti (repro: jadi "Pemilik"); proteksi Super Admin di Peran & Admin/Staff serta pencarian peran `Kandidat`/`Karyawan` saat registrasi, tambah kandidat, tambah karyawan, dan import Excel mencari berdasarkan nama, sehingga rename mematikan proteksi/registrasi. (4) Peran Kandidat/Karyawan bisa diberi izin admin, yang berlaku untuk semua akun peserta sekaligus. (5) UI: header sticky `-mx-6`, hex lepas, kolom No/Jumlah dalam tabel, kueri avatar di dalam loop view, dua modal terpisah |
+| Akar | Kelompok izin disaring untuk tampilan tetapi dipakai juga sebagai sumber nilai form; aturan validasi tidak membedakan peran admin dan peran peserta |
+| Fix | `kategori_tes.kelola` digabung ke kelompok "Alat Tes, Bank Soal & Penjadwalan" dengan label "Kelola alat tes, dimensi & norma". `PERAN_SISTEM` (Super Admin, Kandidat, Karyawan): nama tidak bisa diganti (input readonly, server mempertahankan nama lama) dan tidak bisa dihapus. `PERAN_PESERTA` (Kandidat, Karyawan): izin wajib hanya untuk peran non-peserta, sedangkan peran peserta dipaksa tanpa izin dan form menampilkan peringatan. Super Admin tetap dipaksa punya `peran.kelola` (checkbox terkunci + input tersembunyi). UI (revisi setelah masukan user: kartu chip teks terasa dipaksakan dan tidak menjelaskan aksesnya): master–detail — daftar peran di kiri, detail di kanan berisi kartu per modul dengan ikon menu sidebar, penjelasan modul, tingkat akses (Akses penuh / Sebagian n/m / Tidak ada akses) dan daftar aksi bertanda centang/tidak. Label & penjelasan tiap izin ditulis di `PeranController::PENJELASAN_IZIN` setelah dicek pemakaiannya di rute/view; `hasil_tes.review` ternyata tidak dipakai di mana pun dan ditandai "Belum dipakai". Modal tambah/ubah per modul: switch per modul + checkbox per aksi dengan penjelasan, penghitung izin aktif, Aktifkan semua/Kosongkan. Hapus hanya untuk peran non-sistem tanpa pengguna, lewat dialog `_konfirmasi`. `/tambah` & `/{id}/ubah` → `index?tambah=1` / `?ubah={id}`. Pencarian & paginasi dihapus (6 peran) |
+| Verifikasi | Repro sebelum: Admin HR kehilangan `kategori_tes.kelola`, Kandidat ditolak "Pilih minimal satu izin", Super Admin berganti nama "Pemilik". Sesudah (test): simpan ulang Admin HR → izin identik (17); Kandidat simpan tanpa izin lolos, kirim `hasil_tes.lihat` → tetap 0 izin; Super Admin rename + izin dikurangi → nama tetap, `peran.kelola` tetap ada; hapus Karyawan ditolak; Admin HR tanpa izin → error. Browser: `?ubah=1` modal terisi 19 izin, nama readonly, `peran.kelola` disabled tetapi tetap terkirim; "Kosongkan" pada Super Admin menyisakan [16]; centang/lepas kelompok Admin & Staff 1→2→1. `?ubah=4` menampilkan peringatan peran peserta. 375px `scrollWidth` 375 di 4 URL, console error 0. `php artisan test` 48/48 |
+| Pelajaran | Jangan menyaring daftar opsi form yang nilainya dikirim ulang lewat `sync()`: opsi yang tidak dirender = opsi yang dicabut. Nama yang dicari kode (`where('nama_peran', 'Kandidat')`) harus dikunci di UI dan server |
+| Log Keyword | peran, izin, kategori_tes.kelola hilang, sync izin, Kandidat Karyawan tanpa izin, Pilih minimal satu izin, rename Super Admin, PERAN_SISTEM, PERAN_PESERTA |
+| Deploy | `npm run build`, `php artisan view:clear` |
+
+---
+
 ### Fix #32 — Psikogram: kategori Keajegan/Ketelitian Kraepelin terbalik (regresi tersembunyi dari Fix #31) + cek patokan zip
 
 | Field | Detail |

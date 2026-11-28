@@ -17,19 +17,22 @@ class DepartemenController extends Controller
     {
         $kataKunci = $request->input('cari');
 
-        $query = Departemen::withCount('posisi')->orderBy('nama_departemen');
-
-        $query->when($kataKunci, function ($q) use ($kataKunci) {
-            $q->where('nama_departemen', 'like', '%' . $kataKunci . '%');
-        });
-
-        $perPage = $this->getPerPage($request, 10);
-
-        $departemen = $query->paginate($perPage)->withQueryString();
+        $departemen = Departemen::withCount(['posisi', 'dataKaryawan'])
+            ->with(['posisi' => fn ($q) => $q->select('id', 'departemen_id', 'nama_posisi')->orderBy('nama_posisi')])
+            ->when($kataKunci, fn ($q) => $q->where('nama_departemen', 'like', '%' . $kataKunci . '%'))
+            ->orderBy('nama_departemen')
+            ->paginate($this->getPerPage($request, 15))
+            ->withQueryString();
 
         return view('admin.departemen.index', [
             'departemen' => $departemen,
-            'kataKunci' => $kataKunci,
+            'kataKunci'  => $kataKunci,
+            'ringkasan'  => Departemen::withCount(['posisi', 'dataKaryawan'])->get(['id'])->pipe(fn ($d) => (object) [
+                'departemen' => $d->count(),
+                'posisi'     => $d->sum('posisi_count'),
+                'karyawan'   => $d->sum('data_karyawan_count'),
+                'kosong'     => $d->where('posisi_count', 0)->count(),
+            ]),
         ]);
     }
 
@@ -52,7 +55,11 @@ class DepartemenController extends Controller
     public function destroy(Departemen $departemen): RedirectResponse
     {
         if ($departemen->posisi()->exists()) {
-            return redirect()->back()->with('error', 'Tidak dapat menghapus departemen yang masih memiliki posisi terkait.');
+            return redirect()->back()->with($this::FLASH_ERROR, 'Tidak dapat menghapus departemen yang masih memiliki posisi terkait.');
+        }
+        // data_karyawan.departemen_id merujuk ke sini; soft delete tidak memicu FK sehingga karyawan kehilangan departemennya
+        if ($jumlah = $departemen->dataKaryawan()->count()) {
+            return redirect()->back()->with($this::FLASH_ERROR, "Tidak dapat menghapus departemen yang masih dipakai {$jumlah} karyawan.");
         }
 
         $departemen->deleted_by = Auth::id();

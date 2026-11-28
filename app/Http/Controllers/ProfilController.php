@@ -16,7 +16,7 @@ class ProfilController extends Controller
 {
     public function index(): View
     {
-        $user = Auth::user()->load(['dataKaryawan.departemen', 'dataKaryawan.posisi', 'profilKandidat']);
+        $user = Auth::user()->load(['dataKaryawan.departemen', 'dataKaryawan.posisi', 'profilKandidat.posisi', 'peran']);
 
         return view('profil.index', [
             'judulHalaman' => 'Edit Profil',
@@ -27,18 +27,21 @@ class ProfilController extends Controller
     public function perbarui(PerbaruiProfilRequest $request): RedirectResponse
     {
         $user = Auth::user();
-        $noHp = $request->input('no_hp');
-        $tanggalLahir = $request->input('tanggal_lahir');
-
-        if ($user->tipe_akun === 'karyawan' && $user->dataKaryawan) {
-            $updates = ['no_hp' => $noHp];
-            if ($tanggalLahir !== null) $updates['tanggal_lahir'] = $tanggalLahir;
-            $user->dataKaryawan->update($updates);
-        } elseif ($user->tipe_akun === 'kandidat' && $user->profilKandidat) {
-            $updates = ['no_hp' => $noHp];
-            if ($tanggalLahir !== null) $updates['tanggal_lahir'] = $tanggalLahir;
-            $user->profilKandidat->update($updates);
+        // Admin & staff tidak punya tabel data diri; jangan laporkan "berhasil" padahal tak ada yang disimpan
+        $profil = match ($user->tipe_akun) {
+            'karyawan' => $user->dataKaryawan,
+            'kandidat' => $user->profilKandidat,
+            default => null,
+        };
+        if (! $profil) {
+            return redirect()->route('profil.index')->with('error', 'Akun ini tidak memiliki data diri yang bisa diubah.');
         }
+
+        $updates = ['no_hp' => $request->input('no_hp')];
+        if ($request->filled('tanggal_lahir')) {
+            $updates['tanggal_lahir'] = $request->input('tanggal_lahir');
+        }
+        $profil->update($updates);
 
         return redirect()
             ->route('profil.index')

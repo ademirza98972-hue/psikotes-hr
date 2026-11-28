@@ -47,7 +47,7 @@ class PerbaruiKandidatRequest extends FormRequest
                 'string',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')->ignore($userId)->whereNull('deleted_at'),
+                Rule::unique('users', 'email')->ignore($userId),
             ],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'no_hp' => ['required', 'string', 'max:30'],
@@ -63,7 +63,7 @@ class PerbaruiKandidatRequest extends FormRequest
         return [
             'required' => ':attribute wajib diisi.',
             'email' => 'Format :attribute tidak valid.',
-            'unique' => ':attribute sudah terdaftar.',
+            'unique' => ':attribute sudah dipakai akun lain (termasuk yang ada di Data Terhapus).',
             'min' => ':attribute minimal :min karakter.',
             'confirmed' => 'Konfirmasi :attribute tidak cocok.',
             'max' => ':attribute maksimal :max karakter.',

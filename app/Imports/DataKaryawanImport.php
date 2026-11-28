@@ -41,7 +41,9 @@ class DataKaryawanImport implements ToCollection, WithHeadingRow
                 continue;
             }
 
-            if (DataKaryawan::where('nik_karyawan', $nik)->exists()) {
+            // indeks unik NIK & ID karyawan global: termasuk baris di Data Terhapus
+            if (DataKaryawan::withTrashed()->where('nik_karyawan', $nik)->exists()
+                || User::withTrashed()->where('id_karyawan', $idKaryawan)->exists()) {
                 $this->duplikat[] = $nik;
                 continue;
             }

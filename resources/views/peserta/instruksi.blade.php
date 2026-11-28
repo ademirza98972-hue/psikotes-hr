@@ -1,106 +1,131 @@
 @extends('layouts.peserta', ['judulHalaman' => 'Instruksi Pengerjaan Tes'])
 
+@php
+    $alat = collect($daftarAlatTesDenganDetail);
+    $totalMenit = $alat->sum('durasi_menit');
+    $adaTanpaBatas = $alat->contains(fn ($a) => ! $a['durasi_menit']);
+    $navigasi = [
+        'bebas' => ['undo', 'Boleh kembali ke :satuan sebelumnya'],
+        'subtes' => ['undo', 'Boleh kembali ke :satuan sebelumnya dalam subtes yang sama'],
+        'maju' => ['east', 'Tidak bisa kembali ke :satuan sebelumnya'],
+    ];
+
+    $aturan = array_filter([
+        ['fullscreen', 'Tes berjalan dalam mode layar penuh. Keluar layar penuh, pindah tab, atau menutup halaman tercatat dan dilaporkan ke HR.'],
+        $alat->contains('satuan_soal', 'soal') ? ['shuffle', 'Urutan soal diacak untuk setiap peserta.'] : null,
+        ['save', 'Jawaban tersimpan setiap kali Anda berpindah soal, jadi tidak hilang bila halaman dimuat ulang.'],
+        ['timer', 'Saat waktu habis, tes berpindah otomatis. Soal yang belum dijawab dianggap kosong.'],
+        ['content_paste_off', 'Salin-tempel dan klik kanan dinonaktifkan selama tes.'],
+        ['task_alt', 'Tes yang sudah selesai tidak bisa dibuka atau diubah lagi.'],
+    ]);
+@endphp
+
 @section('content')
-<div class="rounded-lg border border-slate-200 bg-white p-8 shadow-sm"
-     x-data="{ persetujuan: false }">
-    <h1 class="text-2xl font-bold text-slate-900 mb-2">Instruksi Pengerjaan Tes</h1>
-    <p class="text-slate-600 mb-6">{{ $nama_sesi }}</p>
+<div class="mx-auto max-w-4xl space-y-6" x-data="{
+    setuju: false,
+    // Masuk layar penuh di klik ini (satu-satunya saat browser mengizinkan), lalu halaman tes dimuat tanpa pindah dokumen
+    mulai(e) {
+        if (!this.setuju) return e.preventDefault();
+        if (!document.documentElement.requestFullscreen) return; // browser tanpa Fullscreen API: navigasi biasa
+        e.preventDefault();
+        sessionStorage.setItem('tes_auto_enter', '1');
+        sessionStorage.setItem('tes_fs_aktif', '1');
+        document.documentElement.requestFullscreen().catch(() => {});
+        const url = e.currentTarget.href;
+        window.tukarHalamanTes(fetch(url, { credentials: 'same-origin' }), () => { window.location.href = url; });
+    },
+}">
 
-    <!-- Daftar Alat Tes -->
-    <div class="mb-8">
-        <h2 class="text-lg font-semibold text-slate-900 mb-4 border-b border-slate-200 pb-2">Alat Tes yang Akan Dikerjakan</h2>
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
-                <thead>
-                    <tr class="bg-slate-50">
-                        <th class="px-4 py-3 text-left text-slate-700 font-medium">No</th>
-                        <th class="px-4 py-3 text-left text-slate-700 font-medium">Nama Alat Tes</th>
-                        <th class="px-4 py-3 text-left text-slate-700 font-medium">Format Soal</th>
-                        <th class="px-4 py-3 text-left text-slate-700 font-medium">Jumlah Soal</th>
-                        <th class="px-4 py-3 text-left text-slate-700 font-medium">Estimasi Durasi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-200">
-                    @foreach ($daftarAlatTesDenganDetail as $index => $alat)
-                        <tr class="hover:bg-slate-50">
-                            <td class="px-4 py-3 text-slate-600 font-medium">{{ $index + 1 }}</td>
-                            <td class="px-4 py-3">
-                                <span class="font-medium text-slate-900">{{ $alat['nama_alat_tes'] }}</span>
-                                <span class="text-xs text-slate-500 ml-2">({{ $alat['kode_alat_tes'] }})</span>
-                            </td>
-                            <td class="px-4 py-3 text-slate-700">{{ $alat['format_dasar'] }}</td>
-                            <td class="px-4 py-3 text-slate-700">{{ $alat['jumlah_soal'] }} soal</td>
-                            <td class="px-4 py-3 text-slate-700">{{ $alat['durasi_menit'] }} menit</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+    <div class="space-y-1">
+        <h1 class="text-2xl font-semibold tracking-tight">{{ $nama_sesi }}</h1>
+        <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span>{{ count($daftarAlatTesDenganDetail) }} alat tes</span>
+            @if ($totalMenit && ! $adaTanpaBatas)
+                <span>· maks. {{ $totalMenit }} menit total</span>
+            @endif
+            @if ($departemen_terkait)
+                <span>· {{ $departemen_terkait }}</span>
+            @endif
+        </p>
+    </div>
+
+    @if ($butuhTanggalLahir)
+        <x-ui.alert variant="warning" icon="cake" title="Lengkapi tanggal lahir dulu">
+            Tes IST memakai usia Anda untuk menghitung skor. Isi tanggal lahir di <a href="{{ route('profil.index') }}" class="font-medium underline underline-offset-2">Profil Saya</a> sebelum mulai.
+        </x-ui.alert>
+    @endif
+
+    {{-- ALAT TES --}}
+    <x-ui.card class="overflow-hidden">
+        <div class="flex items-center gap-2 border-b border-border px-5 py-3">
+            <span class="material-symbols-outlined text-[18px] text-brand-teal">quiz</span>
+            <h2 class="text-sm font-semibold">Tes yang Akan Dikerjakan</h2>
         </div>
-    </div>
+        @foreach ($daftarAlatTesDenganDetail as $i => $a)
+            <div class="flex gap-4 px-5 py-4 {{ $i ? 'border-t border-border' : '' }}">
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-green/10 text-sm font-semibold text-brand-green-deep">{{ $i + 1 }}</span>
+                <div class="min-w-0 flex-1 space-y-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <x-ui.badge variant="outline" class="font-mono">{{ $a['kode_alat_tes'] }}</x-ui.badge>
+                        <p class="text-sm font-semibold">{{ $a['nama_alat_tes'] }}</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+                        <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">format_list_numbered</span>
+                            {{ $a['jumlah_soal'] }} {{ $a['satuan_soal'] }}@if ($a['jumlah_subtes']) dalam {{ $a['jumlah_subtes'] }} subtes @endif
+                        </span>
+                        <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">timer</span>
+                            @if ($a['durasi_menit'])
+                                Maks. {{ $a['durasi_menit'] }} menit{{ $a['jumlah_subtes'] ? ', waktu dihitung per subtes' : '' }}
+                            @else
+                                Tanpa batas waktu
+                            @endif
+                        </span>
+                        @if ($a['detik_per_soal'])
+                            <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">avg_pace</span>{{ $a['detik_per_soal'] }} detik per {{ $a['satuan_soal'] }}</span>
+                        @endif
+                        @if ($a['format_dasar'])
+                            <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">category</span>{{ $a['format_dasar'] }}</span>
+                        @endif
+                    </div>
+                    <p class="flex items-center gap-1 text-xs {{ $a['navigasi'] === 'maju' ? 'font-medium text-amber-700' : 'text-muted-foreground' }}">
+                        <span class="material-symbols-outlined text-[14px]">{{ $navigasi[$a['navigasi']][0] }}</span>{{ str_replace(':satuan', $a['satuan_soal'], $navigasi[$a['navigasi']][1]) }}
+                    </p>
+                </div>
+            </div>
+        @endforeach
+    </x-ui.card>
 
-    <!-- Peraturan Umum -->
-    <div class="mb-6">
-        <h2 class="text-lg font-semibold text-slate-900 mb-4 border-b border-slate-200 pb-2">Peraturan Umum</h2>
-        <ul class="space-y-2 text-sm text-slate-700">
-            <li class="flex items-start">
-                <span class="mr-2 mt-0.5 text-teal-600 font-semibold">•</span>
-                <span>Soal dan pilihan jawaban akan diacak berbeda untuk setiap peserta</span>
-            </li>
-            <li class="flex items-start">
-                <span class="mr-2 mt-0.5 text-teal-600 font-semibold">•</span>
-                <span>Jawaban tersimpan otomatis, tidak akan hilang jika koneksi terputus</span>
-            </li>
-            <li class="flex items-start">
-                <span class="mr-2 mt-0.5 text-teal-600 font-semibold">•</span>
-                <span>Untuk soal dengan batas waktu per soal, Anda TIDAK DAPAT kembali ke soal sebelumnya</span>
-            </li>
-            <li class="flex items-start">
-                <span class="mr-2 mt-0.5 text-teal-600 font-semibold">•</span>
-                <span>Untuk soal dengan batas waktu keseluruhan sesi, Anda DAPAT kembali ke soal sebelumnya selama waktu masih tersisa</span>
-            </li>
-            <li class="flex items-start">
-                <span class="mr-2 mt-0.5 text-teal-600 font-semibold">•</span>
-                <span>Halaman ini akan tertutup otomatis setelah Anda klik "Mulai Mengerjakan"</span>
-            </li>
-            <li class="flex items-start">
-                <span class="mr-2 mt-0.5 text-teal-600 font-semibold">•</span>
-                <span>Salin-tempel (copy-paste) dinonaktifkan selama pengerjaan tes</span>
-            </li>
-            <li class="flex items-start">
-                <span class="mr-2 mt-0.5 text-teal-600 font-semibold">•</span>
-                <span>Tes akan otomatis disubmit jika waktu habis</span>
-            </li>
-            <li class="flex items-start">
-                <span class="mr-2 mt-0.5 text-teal-600 font-semibold">•</span>
-                <span>Setelah disubmit, jawaban tidak dapat diubah kembali</span>
-            </li>
+    {{-- PERATURAN --}}
+    <x-ui.card class="overflow-hidden">
+        <div class="flex items-center gap-2 border-b border-border px-5 py-3">
+            <span class="material-symbols-outlined text-[18px] text-brand-teal">gavel</span>
+            <h2 class="text-sm font-semibold">Peraturan</h2>
+        </div>
+        <ul class="grid grid-cols-1 gap-x-6 gap-y-3 p-5 sm:grid-cols-2">
+            @foreach ($aturan as [$ikon, $teks])
+                <li class="flex min-w-0 gap-3 text-sm">
+                    <span class="material-symbols-outlined mt-0.5 text-[18px] text-muted-foreground">{{ $ikon }}</span>
+                    <span class="leading-relaxed">{{ $teks }}</span>
+                </li>
+            @endforeach
         </ul>
-    </div>
+        <div class="flex flex-col gap-4 border-t border-border bg-muted/40 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <label class="flex cursor-pointer items-start gap-3 text-sm">
+                <x-ui.checkbox x-model="setuju" class="mt-0.5" />
+                Saya sudah membaca dan memahami peraturan di atas.
+            </label>
+            <div class="flex flex-col-reverse gap-2 sm:flex-row">
+                <x-ui.button variant="outline" :href="route('peserta.dashboard')">Kembali</x-ui.button>
+                <a href="{{ route('peserta.tes.kerjakan', $sesiId) }}" @click="mulai($event)"
+                   :aria-disabled="!setuju" :tabindex="setuju ? 0 : -1"
+                   :class="!setuju && 'pointer-events-none opacity-50'"
+                   class="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs transition-all hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none">
+                    <span class="material-symbols-outlined text-[18px]">fullscreen</span>Mulai Mengerjakan
+                </a>
+            </div>
+        </div>
+    </x-ui.card>
 
-    <!-- Checkbox Persetujuan -->
-    <div class="mb-6 flex items-start">
-        <input type="checkbox" id="persetujuan" x-model="persetujuan"
-            class="mt-1 h-4 w-4 text-[#2C5F6F] rounded focus:ring-[#2C5F6F]" />
-        <label for="persetujuan" class="ml-3 text-sm text-slate-700">
-            Saya telah membaca dan memahami peraturan di atas
-        </label>
-    </div>
-
-    <!-- Tombol Aksi -->
-    <div class="flex gap-3">
-        <a href="{{ route('peserta.tes.kerjakan', $sesiId) }}"
-           :class="{
-               'bg-[#2C5F6F] text-white hover:bg-[#1e4450] transition': persetujuan,
-               'bg-slate-200 text-slate-500 cursor-not-allowed pointer-events-none': !persetujuan
-           }"
-           class="inline-flex items-center rounded-md px-4 py-2 text-sm font-medium">
-            Mulai Mengerjakan
-        </a>
-
-        <a href="{{ route('peserta.dashboard') }}"
-           class="inline-flex items-center rounded-md bg-white px-4 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 transition">
-            Kembali ke Dashboard
-        </a>
-    </div>
 </div>
+@include('peserta._tukar_halaman_tes')
 @endsection

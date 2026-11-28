@@ -45,9 +45,7 @@ class SimpanKandidatRequest extends FormRequest
                 'string',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')
-                    ->whereNull('deleted_at')
-                    ->where('tipe_akun', 'kandidat'),
+                Rule::unique('users', 'email'),
             ],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'no_hp' => ['required', 'string', 'max:30'],
@@ -63,7 +61,7 @@ class SimpanKandidatRequest extends FormRequest
         return [
             'required' => ':attribute wajib diisi.',
             'email' => 'Format :attribute tidak valid.',
-            'unique' => ':attribute sudah terdaftar.',
+            'unique' => ':attribute sudah dipakai akun lain (termasuk yang ada di Data Terhapus).',
             'min' => ':attribute minimal :min karakter.',
             'confirmed' => 'Konfirmasi :attribute tidak cocok.',
             'max' => ':attribute maksimal :max karakter.',

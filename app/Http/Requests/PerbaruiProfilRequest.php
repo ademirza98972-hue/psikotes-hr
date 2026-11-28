@@ -15,7 +15,7 @@ class PerbaruiProfilRequest extends FormRequest
     {
         return [
             'no_hp'          => ['required', 'string', 'max:20'],
-            'tanggal_lahir'  => ['nullable', 'date'],
+            'tanggal_lahir'  => ['nullable', 'date', 'before_or_equal:today'],
         ];
     }
 
@@ -24,6 +24,7 @@ class PerbaruiProfilRequest extends FormRequest
         return [
             'required' => ':attribute wajib diisi.',
             'max'      => ':attribute maksimal 20 karakter.',
+            'before_or_equal' => ':attribute tidak boleh melewati hari ini.',
         ];
     }
 

@@ -21,9 +21,8 @@ class PerbaruiDepartemenRequest extends FormRequest
                 'required',
                 'string',
                 'max:100',
-                Rule::unique('departemen', 'nama_departemen')
-                    ->whereNull('deleted_at')
-                    ->ignore($departemen?->id),
+                // Indeks nama_departemen unik global, termasuk yang ada di Data Terhapus
+                Rule::unique('departemen', 'nama_departemen')->ignore($departemen?->id),
             ],
         ];
     }
@@ -33,7 +32,7 @@ class PerbaruiDepartemenRequest extends FormRequest
         return [
             'required' => ':attribute wajib diisi.',
             'max'      => ':attribute maksimal :max karakter.',
-            'unique'   => ':attribute sudah terdaftar.',
+            'unique'   => 'Nama departemen sudah terdaftar atau pernah digunakan sebelumnya. Gunakan nama lain atau pulihkan dari Data Terhapus.',
         ];
     }
 

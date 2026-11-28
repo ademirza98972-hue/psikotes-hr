@@ -1,491 +1,283 @@
-@extends('layouts.admin', ['judulHalaman' => 'Kelola Peran & Izin'])
+@extends('layouts.admin', ['judulHalaman' => 'Peran & Izin'])
 
 @section('content')
-<div x-data="{
-    modalHapus: false, idHapus: null, namaHapus: '',
-    modalTambah: @js(($openModal ?? '') === 'tambah' || ($errors->any() && old('_form') === 'tambah')),
-    modalUbah:   @js(($errors->any() && old('_form') === 'ubah')),
-    editData: @js($errors->any() && old('_form') === 'ubah'
-        ? ['id' => (int) old('edit_id', 0), 'nama_peran' => old('nama_peran', ''), 'deskripsi' => old('deskripsi', ''), 'izin_ids' => array_map('intval', (array) old('izin', []))]
-        : ['id' => 0, 'nama_peran' => '', 'deskripsi' => '', 'izin_ids' => []]),
-    openEdit(d) {
-        this.editData = d;
-        this.modalUbah = true;
-        this.$nextTick(() => {
-            document.querySelectorAll('#modal-ubah-izin input[type=checkbox][name=\'izin[]\']').forEach(el => {
-                el.checked = d.izin_ids.includes(parseInt(el.value));
-            });
-        });
-    },
-    centangSemua(containerId) {
-        document.querySelectorAll('#' + containerId + ' input[type=checkbox][name=\'izin[]\']:not(:disabled)').forEach(el => el.checked = true);
-    },
-    batalkanSemua(containerId) {
-        document.querySelectorAll('#' + containerId + ' input[type=checkbox][name=\'izin[]\']:not(:disabled)').forEach(el => el.checked = false);
-    },
-    centangSemuaKelompok(id) {
-        document.querySelectorAll('#' + id + ' input[type=checkbox][name=\'izin[]\']:not(:disabled)').forEach(el => el.checked = true);
-    },
-    batalkanSemuaKelompok(id) {
-        document.querySelectorAll('#' + id + ' input[type=checkbox][name=\'izin[]\']:not(:disabled)').forEach(el => el.checked = false);
-    },
-}">
+@use('App\Http\Controllers\Admin\PeranController')
+@php
+    $totalIzin = collect($modul)->sum(fn ($m) => count($m['izin']));
+    $idWajibSuper = collect($modul)->pluck('izin')->flatten(1)->where('kode', 'peran.kelola')->pluck('id')->values();
+    $dataForm = fn ($p) => [
+        'id' => (string) $p->id, 'nama_peran' => $p->nama_peran, 'deskripsi' => $p->deskripsi ?? '',
+        'izin' => $p->izin->pluck('id')->map(fn ($i) => (string) $i)->values()->all(),
+        'sistem' => in_array($p->nama_peran, PeranController::PERAN_SISTEM, true),
+        'peserta' => in_array($p->nama_peran, PeranController::PERAN_PESERTA, true),
+        'super' => $p->nama_peran === PeranController::SUPER_ADMIN,
+    ];
+    // Form yang dibuka saat halaman dimuat: isian lama (validasi gagal) > ?ubah={id} > ?tambah=1
+    if (old('_form')) {
+        $asal = old('id') ? $peran->firstWhere('id', (int) old('id')) : null;
+        $formAwal = ['mode' => old('_form'), 'data' => array_merge($asal ? $dataForm($asal) : [], [
+            'nama_peran' => old('nama_peran', $asal?->nama_peran ?? ''), 'deskripsi' => old('deskripsi', ''),
+            'izin' => array_map('strval', (array) old('izin', [])),
+        ])];
+    } elseif (($formAwal['mode'] ?? null) === 'ubah') {
+        $formAwal['data'] = $dataForm($peran->firstWhere('id', $formAwal['id']));
+    }
+    $aktifAwal = (string) ($formAwal['data']['id'] ?? request('peran', $peran->first()?->id));
 
-    {{-- STICKY HEADER --}}
-    <div class="sticky top-0 z-30 bg-[#f7f9fb] -mx-6 px-6 pt-6 pb-4 border-b border-[#e0e3e5]">
+    $ikonPeran = fn ($d) => $d['super'] ? 'shield_person' : ($d['peserta'] ? 'badge' : 'admin_panel_settings');
+    $warnaPeran = fn ($d) => $d['super'] ? 'bg-brand-ink text-white' : ($d['peserta'] ? 'bg-amber-100 text-amber-800' : 'bg-brand-green/10 text-brand-green-deep');
+    // Tingkat akses satu modul untuk satu peran
+    $tingkat = fn (array $m, $kode) => match ($n = collect($m['izin'])->whereIn('kode', $kode)->count()) {
+        0 => ['Tidak ada akses', 'outline'],
+        count($m['izin']) => ['Akses penuh', 'success'],
+        default => ["Sebagian · {$n}/" . count($m['izin']), 'warning'],
+    };
+@endphp
 
-    {{-- Header Section --}}
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-0">
-        <div>
-            <nav class="flex items-center gap-2 mb-2 text-[#40484b] text-sm">
-                <a href="{{ route('admin.dashboard') }}" class="hover:text-[#2C5F6F] transition-colors">Dashboard</a>
-                <span class="material-symbols-outlined text-[16px]">chevron_right</span>
-                <span class="font-semibold text-[#2C5F6F]">Kelola Peran & Izin</span>
-            </nav>
-            <h2 class="text-[32px] leading-[40px] font-bold text-[#001a22]">Kelola Peran & Izin</h2>
-            <p class="text-[14px] leading-[20px] text-[#40484b] mt-1">Kelola hak akses dan tanggung jawab pengguna dalam sistem.</p>
+<div class="mx-auto max-w-7xl space-y-6"
+     x-data="kelolaPeran({ urlSimpan: @js(route('admin.peran.simpan')), urlDasar: @js(url('admin/peran')), formAwal: @js($formAwal), wajibSuper: @js($idWajibSuper), aktif: @js($aktifAwal) })">
+
+    {{-- HEADER --}}
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div class="space-y-1">
+            <h1 class="text-2xl font-semibold tracking-tight">Peran &amp; Izin</h1>
+            <p class="text-sm text-muted-foreground">Pilih peran untuk melihat menu dan aksi yang bisa dibuka penggunanya.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-3">
-            <form method="GET" action="{{ route('admin.peran.index') }}" class="flex items-center gap-2">
-                <div class="relative group">
-                    <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#40484b] text-[20px] transition-colors group-focus-within:text-[#2C5F6F]">search</span>
-                    <input type="text" name="cari" value="{{ $kataKunci }}" placeholder="Cari nama peran..."
-                        class="pl-10 pr-4 py-2.5 w-64 bg-white border border-[#c0c8cb] rounded-xl focus:ring-2 focus:ring-[#2C5F6F] focus:border-[#2C5F6F] outline-none text-[14px] leading-[20px] transition-all shadow-sm">
-                </div>
-                <button type="submit" class="flex items-center gap-2 px-4 py-2.5 bg-white border border-[#c0c8cb] rounded-xl text-[12px] leading-[16px] font-medium text-[#191c1e] hover:bg-[#f2f4f6] transition-colors shadow-sm">
-                    <span class="material-symbols-outlined text-[20px]">filter_list</span>
-                    Terapkan Filter
-                </button>
-                @if ($kataKunci)
-                    <a href="{{ route('admin.peran.index') }}"
-                        class="px-4 py-2.5 bg-white border border-[#c0c8cb] rounded-xl text-[12px] leading-[16px] font-medium text-[#191c1e] hover:bg-[#f2f4f6] transition-colors shadow-sm">
-                        Reset
-                    </a>
-                @endif
-            </form>
-            @auth
-                @if(auth()->user()->hasIzin('peran.kelola'))
-                    <button type="button" @click="modalTambah = true"
-                       class="flex items-center gap-2 px-5 py-2.5 bg-[#2C5F6F] text-white rounded-xl text-[12px] leading-[16px] font-medium hover:opacity-90 active:scale-[0.98] transition-all shadow-md shadow-[#2C5F6F]/20">
-                        <span class="material-symbols-outlined text-[20px]">add</span>
-                        Tambah Peran
+        <x-ui.button @click="bukaForm('tambah', {})">
+            <span class="material-symbols-outlined">add</span>Tambah Peran
+        </x-ui.button>
+    </div>
+
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+
+        {{-- DAFTAR PERAN --}}
+        <x-ui.card class="overflow-hidden lg:sticky lg:top-4">
+            <nav class="grid p-1.5" aria-label="Daftar peran">
+                @foreach ($peran as $p)
+                    @php $d = $dataForm($p); @endphp
+                    <button type="button" @click="pilih('{{ $p->id }}')" :aria-current="aktif === '{{ $p->id }}'"
+                            :class="aktif === '{{ $p->id }}' ? 'bg-muted' : 'hover:bg-muted/50'"
+                            class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors">
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-lg {{ $warnaPeran($d) }}">
+                            <span class="material-symbols-outlined text-[18px]">{{ $ikonPeran($d) }}</span>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="flex items-center gap-1 text-sm font-medium">
+                                <span class="truncate">{{ $p->nama_peran }}</span>
+                                @if ($d['sistem'])<span class="material-symbols-outlined text-[14px] text-muted-foreground" title="Peran sistem">lock</span>@endif
+                            </span>
+                            <span class="block text-xs text-muted-foreground">{{ $p->pengguna_count }} pengguna · {{ $d['peserta'] ? 'peserta tes' : $p->izin_count . ' izin' }}</span>
+                        </span>
+                        <span class="material-symbols-outlined text-[18px] text-muted-foreground" x-show="aktif === '{{ $p->id }}'">chevron_right</span>
                     </button>
-                @endif
-            @endauth
-        </div>
-    </div>
+                @endforeach
+            </nav>
+        </x-ui.card>
 
-    </div>{{-- /STICKY HEADER --}}
-
-    {{-- Warning Info --}}
-    <div class="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 flex items-start gap-3">
-        <span class="material-symbols-outlined text-[#d97706] text-[20px] mt-0.5 shrink-0">warning</span>
-        <div>
-            <p class="text-sm font-medium text-amber-800">Perubahan izin berlaku langsung</p>
-            <p class="text-xs text-amber-700 mt-0.5">Perubahan hak akses pada peran akan langsung mempengaruhi semua pengguna dengan peran tersebut.</p>
-        </div>
-    </div>
-
-    {{-- Table Card --}}
-    <div class="bg-white border border-[#c0c8cb] rounded-xl overflow-hidden shadow-sm">
-        <div style="overflow: auto; max-height: calc(100vh - 300px);">
-            <table class="w-full text-left border-collapse">
-                <thead style="position: sticky; top: 0; z-index: 5;">
-                    <tr style="background: #0f2230; border-bottom: 1px solid #0a1a25;">
-                        <th class="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider text-center" style="color:#7db8c2;width:52px">No.</th>
-                        <th class="px-6 py-4 font-[11px] leading-[16px] font-semibold uppercase tracking-[0.05em]" style="color: #7db8c2;">Nama Peran</th>
-                        <th class="px-6 py-4 font-[11px] leading-[16px] font-semibold uppercase tracking-[0.05em]" style="color: #7db8c2;">Deskripsi</th>
-                        <th class="px-6 py-4 font-[11px] leading-[16px] font-semibold uppercase tracking-[0.05em] text-center" style="color: #7db8c2;">Jumlah Izin</th>
-                        <th class="px-6 py-4 font-[11px] leading-[16px] font-semibold uppercase tracking-[0.05em] text-center" style="color: #7db8c2;">Jumlah Pengguna</th>
-                        <th class="px-6 py-4 font-[11px] leading-[16px] font-semibold uppercase tracking-[0.05em] text-right" style="color: #7db8c2;">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-[#c0c8cb]/30">
-                    @forelse ($peran as $p)
-                        <tr class="hover:bg-[#f2f4f6]/50 transition-colors group">
-                            <td class="px-4 py-4 text-sm text-[#71787c] tabular-nums text-center">{{ ($peran->currentPage() - 1) * $peran->perPage() + $loop->iteration }}</td>
-                            <td class="px-6 py-5 whitespace-nowrap">
-                                <div class="flex items-center gap-3">
-                                    <span class="text-[18px] leading-[24px] font-semibold text-[#001a22]">{{ $p->nama_peran }}</span>
-                                    @if ($p->nama_peran === 'Super Admin')
-                                        <span class="px-2 py-0.5 rounded-md bg-purple-50 border border-purple-200 text-[10px] font-bold text-purple-700 uppercase tracking-tight">Protected</span>
+        {{-- DETAIL PERAN --}}
+        @foreach ($peran as $p)
+            @php $d = $dataForm($p); $kode = $p->izin->pluck('kode_izin'); @endphp
+            <section x-show="aktif === '{{ $p->id }}'" @if ((string) $p->id !== $aktifAwal) x-cloak @endif class="min-w-0 space-y-4">
+                <x-ui.card class="p-5">
+                    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="flex min-w-0 items-start gap-4">
+                            <span class="flex size-12 shrink-0 items-center justify-center rounded-xl {{ $warnaPeran($d) }}">
+                                <span class="material-symbols-outlined">{{ $ikonPeran($d) }}</span>
+                            </span>
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h2 class="text-xl font-semibold tracking-tight">{{ $p->nama_peran }}</h2>
+                                    @if ($d['sistem'])
+                                        <x-ui.badge variant="outline" title="Nama dipakai sistem; tidak bisa diganti atau dihapus"><span class="material-symbols-outlined text-[14px]">lock</span>Peran sistem</x-ui.badge>
                                     @endif
                                 </div>
-                            </td>
-                            <td class="px-6 py-5 max-w-xs">
-                                <p class="text-[14px] leading-[20px] text-[#40484b] line-clamp-2">{{ $p->deskripsi ?? '-' }}</p>
-                            </td>
-                            <td class="px-6 py-5 text-center">
-                                <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#eceef0] text-[#001a22] font-semibold text-[14px] leading-[20px]">{{ $p->izin_count }}</span>
-                            </td>
-                            <td class="px-6 py-5 text-center">
-                                @if ($p->pengguna_count > 0)
-                                    <div class="flex items-center justify-center -space-x-2">
-                                        @foreach($p->pengguna()->limit(3)->get() as $user)
-                                            <div class="w-8 h-8 rounded-full border-2 border-white {{ $loop->first ? 'bg-[#c0e9f9]' : 'bg-[#eceef0]' }} flex items-center justify-center overflow-hidden">
-                                                @if($user->foto_profil)
-                                                    <img src="{{ asset('storage/' . $user->foto_profil) }}" class="w-full h-full object-cover" alt="">
-                                                @else
-                                                    <span class="text-[10px] font-bold text-[#39485e]">{{ strtoupper(mb_substr(explode(' ', $user->name)[0], 0, 2)) }}</span>
-                                                @endif
-                                            </div>
-                                        @endforeach
-                                        @if ($p->pengguna_count > 3)
-                                            <div class="w-8 h-8 rounded-full border-2 border-white bg-[#eceef0] text-[10px] font-medium text-[#40484b] flex items-center justify-center">
-                                                +{{ $p->pengguna_count - 3 }}
-                                            </div>
-                                        @endif
-                                    </div>
-                                @else
-                                    <span class="text-[11px] font-bold text-[#40484b] bg-[#eceef0] rounded-lg px-2 py-1">0 Users</span>
-                                @endif
-                            </td>
-                            <td class="px-6 py-5 text-right">
-                                <div class="flex items-center justify-end gap-2">
-                                    @auth
-                                        @if(auth()->user()->hasIzin('peran.kelola'))
-                                            <button type="button"
-                                                    @click="openEdit({ id: {{ $p->id }}, nama_peran: @js($p->nama_peran), deskripsi: @js($p->deskripsi ?? ''), izin_ids: @js($p->izin->pluck('id')->values()->all()) })"
-                                                    class="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Edit">
-                                                <span class="material-symbols-outlined text-[20px]">edit_square</span>
-                                            </button>
-                                            @if ($p->nama_peran === 'Super Admin')
-                                                <button type="button" disabled
-                                                        title="Peran Super Admin tidak dapat dihapus."
-                                                        class="p-2 text-[#40484b] cursor-not-allowed" title="System protected">
-                                                    <span class="material-symbols-outlined text-[20px]">delete</span>
-                                                </button>
-                                            @else
-                                                <button type="button"
-                                                        @click="modalHapus = true; idHapus = {{ $p->id }}; namaHapus = '{{ addslashes($p->nama_peran) }}'"
-                                                        class="p-2 text-[#ba1a1a] hover:bg-[#fef2f2] rounded-lg transition-colors" title="Hapus">
-                                                    <span class="material-symbols-outlined text-[20px]">delete</span>
-                                                </button>
-                                            @endif
-                                        @endif
-                                    @endauth
+                                <p class="text-sm {{ $p->deskripsi ? 'text-muted-foreground' : 'italic text-muted-foreground/70' }}">{{ $p->deskripsi ?: 'Belum ada deskripsi.' }}</p>
+                            </div>
+                        </div>
+                        <div class="flex shrink-0 gap-2">
+                            <x-ui.button variant="outline" size="sm" @click="bukaForm('ubah', {{ Js::from($d) }})">
+                                <span class="material-symbols-outlined">edit</span>Ubah
+                            </x-ui.button>
+                            @unless ($d['sistem'] || $p->pengguna_count)
+                                <x-ui.button variant="ghost" size="icon-sm" class="hover:text-destructive" title="Hapus peran"
+                                    @click="tanya({ judul: 'Hapus peran', pesan: {{ Js::from('Peran ' . $p->nama_peran . ' akan dipindahkan ke Data Terhapus.') }}, url: {{ Js::from(route('admin.peran.hapus', $p->id)) }} })">
+                                    <span class="material-symbols-outlined">delete</span><span class="sr-only">Hapus {{ $p->nama_peran }}</span>
+                                </x-ui.button>
+                            @endunless
+                        </div>
+                    </div>
+
+                    <div class="mt-5 grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+                        <div class="flex items-center gap-3">
+                            @if ($p->pengguna_count)
+                                <div class="flex -space-x-2">
+                                    @foreach ($p->contohPengguna as $u)
+                                        <x-ui.avatar :name="$u->name" :src="$u->foto_profil ? asset('storage/' . $u->foto_profil) : null" size="size-7" class="ring-2 ring-card" />
+                                    @endforeach
                                 </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-6 py-14 text-center">
-                                @if ($kataKunci)
-                                    <span class="material-symbols-outlined block mb-3" style="font-size:40px; color:#c0c8cb;">search_off</span>
-                                    <p class="text-[14px] font-medium text-[#40484b] mb-1">Tidak ada hasil yang cocok</p>
-                                    <p class="text-[12px] text-[#71787c] mb-4">Coba ubah kata kunci atau hapus filter aktif.</p>
-                                    <a href="{{ route('admin.peran.index') }}" class="inline-flex items-center gap-2 rounded-xl border border-[#c0c8cb] px-4 py-2 text-sm font-medium text-[#40484b] hover:bg-[#f2f4f6] transition-colors">
-                                        <span class="material-symbols-outlined text-[16px]">close</span>
-                                        Reset Filter
-                                    </a>
-                                @else
-                                    <span class="material-symbols-outlined block mb-3" style="font-size:40px; color:#c0c8cb;">key</span>
-                                    <p class="text-[14px] font-medium text-[#40484b] mb-1">Belum Ada Data Peran</p>
-                                    <p class="text-[12px] text-[#71787c] mb-4">Buat peran baru untuk mengatur hak akses pengguna.</p>
-                                    @auth
-                                        @if(auth()->user()->hasIzin('peran.kelola'))
-                                            <button type="button" @click="modalTambah = true" class="inline-flex items-center gap-2 rounded-xl bg-[#2C5F6F] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#1E414C] transition-all active:scale-95">
-                                                <span class="material-symbols-outlined text-[16px]">add</span>
-                                                Tambah Peran
-                                            </button>
-                                        @endif
-                                    @endauth
-                                @endif
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                            @endif
+                            <p class="text-sm"><span class="font-semibold tabular-nums">{{ $p->pengguna_count }}</span> <span class="text-muted-foreground">pengguna memakai peran ini</span></p>
+                        </div>
+                        @unless ($d['peserta'])
+                            <div class="grid gap-1.5">
+                                <div class="flex items-center justify-between text-sm"><span class="text-muted-foreground">Izin aktif</span><span class="font-semibold tabular-nums">{{ $p->izin_count }}/{{ $totalIzin }}</span></div>
+                                <x-ui.progress :value="$totalIzin ? $p->izin_count / $totalIzin * 100 : 0" />
+                            </div>
+                        @endunless
+                    </div>
+                </x-ui.card>
 
-        <div class="border-t border-[#c0c8cb] px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-            <p class="text-[12px] text-[#71787c]">
-                Menampilkan
-                <span class="font-semibold text-[#191c1e]">{{ $peran->firstItem() ?? 0 }}</span>–<span class="font-semibold text-[#191c1e]">{{ $peran->lastItem() ?? 0 }}</span>
-                dari <span class="font-semibold text-[#191c1e]">{{ $peran->total() }}</span> data
-            </p>
-            <div class="flex items-center gap-4">
-                <div class="flex items-center gap-3">
-                    <div class="flex items-center gap-1.5">
-                        <div class="w-2.5 h-2.5 rounded-full bg-purple-500"></div>
-                        <span class="text-[11px] text-[#40484b] uppercase tracking-wider">System Role</span>
+                @if ($d['peserta'])
+                    <x-ui.card class="p-5">
+                        <div class="flex gap-4">
+                            <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800"><span class="material-symbols-outlined text-[20px]">person</span></span>
+                            <div class="grid gap-1.5 text-sm">
+                                <p class="font-medium">Akun peserta tes, bukan pengelola</p>
+                                <p class="text-muted-foreground">Pengguna peran ini masuk ke halaman peserta: melengkapi profil, melihat jadwal, dan mengerjakan tes yang ditugaskan. Mereka tidak bisa membuka menu admin, dan peran ini sengaja tidak bisa diberi izin admin karena izinnya berlaku untuk semua peserta sekaligus.</p>
+                            </div>
+                        </div>
+                    </x-ui.card>
+                @else
+                    <div class="grid gap-4 md:grid-cols-2">
+                        @foreach ($modul as $m)
+                            @php [$labelTingkat, $warnaTingkat] = $tingkat($m, $kode); $tidakAda = $warnaTingkat === 'outline'; @endphp
+                            <x-ui.card class="{{ $tidakAda ? 'bg-muted/30' : '' }}">
+                                <div class="flex items-start gap-3 p-4 pb-3">
+                                    <span class="flex size-9 shrink-0 items-center justify-center rounded-lg {{ $tidakAda ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary' }}">
+                                        <span class="material-symbols-outlined text-[20px]">{{ $m['ikon'] }}</span>
+                                    </span>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-sm font-medium leading-tight {{ $tidakAda ? 'text-muted-foreground' : '' }}">{{ $m['label'] }}</p>
+                                        <p class="mt-0.5 text-xs text-muted-foreground">{{ $m['ket'] }}</p>
+                                    </div>
+                                    <x-ui.badge :variant="$warnaTingkat" class="shrink-0">{{ $labelTingkat }}</x-ui.badge>
+                                </div>
+                                <ul class="grid gap-1 px-4 pb-4">
+                                    @foreach ($m['izin'] as $iz)
+                                        @php $punya = $kode->contains($iz['kode']); @endphp
+                                        <li class="flex items-start gap-2 text-sm" title="{{ $iz['ket'] }}">
+                                            <span class="material-symbols-outlined mt-px text-[18px] {{ $punya ? 'text-emerald-600' : 'text-muted-foreground/40' }}">{{ $punya ? 'check_circle' : 'do_not_disturb_on' }}</span>
+                                            <span class="{{ $punya ? '' : 'text-muted-foreground' }}">{{ $iz['label'] }}</span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </x-ui.card>
+                        @endforeach
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        <div class="w-2.5 h-2.5 rounded-full bg-[#2C5F6F]"></div>
-                        <span class="text-[11px] text-[#40484b] uppercase tracking-wider">Custom Role</span>
-                    </div>
-                </div>
-                @if ($peran->hasPages())
-                    {{ $peran->links() }}
                 @endif
-            </div>
-        </div>
+            </section>
+        @endforeach
     </div>
 
-    {{-- Modal Tambah Peran --}}
-    <template x-teleport="body">
-    <div x-show="modalTambah" x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/60 px-4"
-         style="backdrop-filter:blur(2px)">
-        <div @click.outside="modalTambah = false"
-             class="relative bg-[#f7f9fb] rounded-2xl shadow-2xl w-full flex flex-col"
-             style="max-width:880px;">
+    {{-- MODAL TAMBAH / UBAH --}}
+    <x-ui.dialog show="modalForm" maxWidth="sm:max-w-4xl">
+        <div class="flex items-start gap-3 pr-6">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <span class="material-symbols-outlined text-[20px]" x-text="mode === 'tambah' ? 'add_moderator' : 'edit'"></span>
+            </span>
+            <div class="grid gap-1">
+                <h2 class="text-lg font-semibold leading-tight" x-text="mode === 'tambah' ? 'Tambah peran' : 'Ubah peran ' + form.nama_peran"></h2>
+                <p class="text-sm text-muted-foreground">Aktifkan modul yang boleh dibuka, lalu atur aksi di dalamnya.</p>
+            </div>
+        </div>
+        <form method="POST" :action="mode === 'tambah' ? urlSimpan : urlDasar + '/' + form.id" class="grid gap-5">
+            @csrf
+            <input type="hidden" name="_method" value="PATCH" :disabled="mode === 'tambah'">
+            <input type="hidden" name="_form" :value="mode">
+            <input type="hidden" name="id" :value="form.id">
 
-            {{-- Header --}}
-            <div class="flex items-center gap-3 px-6 py-4 border-b border-[#e0e3e5] shrink-0 bg-white rounded-t-2xl">
-                <div class="w-9 h-9 rounded-xl bg-[#2C5F6F]/10 flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-[20px] text-[#2C5F6F]">shield_person</span>
-                </div>
-                <div class="flex-1 min-w-0">
-                    <h3 class="text-[15px] font-semibold text-[#001a22] leading-tight">Tambah Peran Baru</h3>
-                    <p class="text-[12px] text-[#40484b] mt-0.5">Buat peran dan tentukan izin aksesnya.</p>
-                </div>
-                <button type="button" @click="modalTambah = false"
-                        class="p-2 rounded-xl hover:bg-[#f2f4f6] text-[#40484b] transition-colors shrink-0">
-                    <span class="material-symbols-outlined text-[20px]">close</span>
-                </button>
+            <div class="grid gap-4 sm:grid-cols-[16rem_minmax(0,1fr)]">
+                <x-ui.field label="Nama peran" for="p-nama" error="nama_peran">
+                    <x-ui.input id="p-nama" name="nama_peran" required maxlength="255" x-model="form.nama_peran" ::readonly="form.sistem" placeholder="Psikolog" />
+                    <p x-show="form.sistem" class="flex items-center gap-1 text-xs text-muted-foreground"><span class="material-symbols-outlined text-[14px]">lock</span>Nama peran sistem tidak bisa diganti.</p>
+                </x-ui.field>
+                <x-ui.field label="Deskripsi (opsional)" for="p-desk" error="deskripsi">
+                    <x-ui.input id="p-desk" name="deskripsi" maxlength="1000" x-model="form.deskripsi" placeholder="Tugas dan cakupan akses peran ini" />
+                </x-ui.field>
             </div>
 
-            <form method="POST" action="{{ route('admin.peran.simpan') }}" class="flex flex-col flex-1 min-h-0">
-                @csrf
-                <input type="hidden" name="_form" value="tambah">
+            <template x-if="form.peserta">
+                <x-ui.alert variant="warning" icon="lock" title="Peran peserta tidak diberi izin admin">Izin di sini akan berlaku untuk semua akun peserta sekaligus, termasuk membuka halaman admin dan hasil tes orang lain. Hanya nama dan deskripsi yang bisa diubah.</x-ui.alert>
+            </template>
 
-                <div class="overflow-y-auto px-6 py-5 space-y-5" style="max-height:calc(90vh - 140px)">
-
-                    {{-- Section: Informasi Peran --}}
-                    <div class="bg-white rounded-xl border border-[#e0e3e5] shadow-sm overflow-hidden">
-                        <div class="px-5 py-3 border-b border-[#e0e3e5]">
-                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#2C5F6F]">Informasi Peran</p>
-                        </div>
-                        <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-[13px] font-medium text-[#191c1e] mb-1.5">Nama Peran <span class="text-rose-600">*</span></label>
-                                <input name="nama_peran" type="text" value="{{ old('nama_peran') }}" required maxlength="255"
-                                       placeholder="cth. HR Manager"
-                                       class="block w-full rounded-lg border border-[#c0c8cb] bg-white px-3 py-2.5 text-sm text-[#191c1e] shadow-sm focus:border-[#2C5F6F] focus:outline-none focus:ring-2 focus:ring-[#2C5F6F]/20 transition-all @error('nama_peran') border-rose-400 bg-rose-50 @enderror">
-                                @error('nama_peran')<p class="mt-1 text-[12px] text-rose-600 flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">error</span>{{ $message }}</p>@enderror
-                            </div>
-                            <div>
-                                <label class="block text-[13px] font-medium text-[#191c1e] mb-1.5">Deskripsi <span class="text-[12px] font-normal text-[#40484b]">(opsional)</span></label>
-                                <textarea name="deskripsi" rows="3" maxlength="1000"
-                                          placeholder="Deskripsi singkat peran ini..."
-                                          class="block w-full rounded-lg border border-[#c0c8cb] bg-white px-3 py-2.5 text-sm text-[#191c1e] shadow-sm focus:border-[#2C5F6F] focus:outline-none focus:ring-2 focus:ring-[#2C5F6F]/20 resize-none transition-all">{{ old('deskripsi') }}</textarea>
-                            </div>
-                        </div>
+            <div x-show="!form.peserta" class="grid gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-sm"><span class="font-semibold tabular-nums" x-text="form.izin.length"></span> <span class="text-muted-foreground">dari {{ $totalIzin }} izin aktif</span></p>
+                    <div class="flex gap-2">
+                        <x-ui.button variant="outline" size="sm" @click="form.izin = semuaId()">Aktifkan semua</x-ui.button>
+                        <x-ui.button variant="ghost" size="sm" @click="form.izin = form.super ? [...wajibSuper] : []">Kosongkan</x-ui.button>
                     </div>
-
-                    {{-- Section: Daftar Izin --}}
-                    <div class="bg-white rounded-xl border border-[#e0e3e5] shadow-sm overflow-hidden">
-                        <div class="px-5 py-3 border-b border-[#e0e3e5] flex items-center justify-between">
-                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#2C5F6F]">Daftar Izin <span class="text-rose-500 ml-0.5">*</span></p>
-                            <div class="flex gap-2">
-                                <button type="button" @click="centangSemua('modal-tambah-izin')"
-                                        class="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-medium text-[#2C5F6F] border border-[#2C5F6F]/30 bg-[#2C5F6F]/5 rounded-lg hover:bg-[#2C5F6F]/10 transition-colors">
-                                    <span class="material-symbols-outlined text-[13px]">check_circle</span> Centang Semua
-                                </button>
-                                <button type="button" @click="batalkanSemua('modal-tambah-izin')"
-                                        class="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-medium text-[#40484b] border border-[#c0c8cb] bg-white rounded-lg hover:bg-[#f2f4f6] transition-colors">
-                                    <span class="material-symbols-outlined text-[13px]">cancel</span> Batalkan
-                                </button>
-                            </div>
-                        </div>
-                        <div class="p-4">
-                            <div id="modal-tambah-izin" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                @foreach ($kelompokIzin as $labelKelompok => $daftar)
-                                    @php $gId = 't-kg-' . \Illuminate\Support\Str::slug($labelKelompok); @endphp
-                                    <div class="border border-[#e0e3e5] rounded-xl overflow-hidden hover:border-[#2C5F6F]/40 transition-colors">
-                                        <div class="flex items-center justify-between px-4 py-2.5 bg-[#f7f9fb] border-b border-[#e0e3e5]">
-                                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#40484b]">{{ $labelKelompok }}</p>
-                                            <div class="flex gap-1">
-                                                <button type="button" @click="centangSemuaKelompok('{{ $gId }}')"
-                                                        class="px-2 py-0.5 text-[10px] font-semibold text-[#2C5F6F] hover:bg-[#2C5F6F]/10 rounded-md transition-colors">+ Semua</button>
-                                                <button type="button" @click="batalkanSemuaKelompok('{{ $gId }}')"
-                                                        class="px-2 py-0.5 text-[10px] font-semibold text-[#40484b] hover:bg-[#f2f4f6] rounded-md transition-colors">− Semua</button>
-                                            </div>
-                                        </div>
-                                        <div id="{{ $gId }}" class="divide-y divide-[#f2f4f6]">
-                                            @foreach ($daftar as $izin)
-                                                <label class="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-[#f7f9fb] transition-colors select-none">
-                                                    <input type="checkbox" name="izin[]" value="{{ $izin->id }}"
-                                                           {{ in_array($izin->id, old('izin', [])) ? 'checked' : '' }}
-                                                           class="w-4 h-4 rounded border-[#c0c8cb] text-[#2C5F6F] focus:ring-[#2C5F6F] shrink-0">
-                                                    <span class="text-[13px] text-[#191c1e] leading-snug">{{ $izin->deskripsi }}</span>
-                                                </label>
-                                            @endforeach
-                                        </div>
-                                    </div>
+                </div>
+                <div class="grid items-start gap-3 md:grid-cols-2">
+                    @foreach ($modul as $m)
+                        @php $idModul = collect($m['izin'])->pluck('id')->values(); @endphp
+                        <div class="rounded-lg border border-border transition-colors" :class="jumlahDi({{ Js::from($idModul) }}) ? 'border-primary/40' : ''">
+                            <label class="flex cursor-pointer items-start gap-3 p-3">
+                                <span class="flex size-8 shrink-0 items-center justify-center rounded-md transition-colors"
+                                      :class="jumlahDi({{ Js::from($idModul) }}) ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'">
+                                    <span class="material-symbols-outlined text-[18px]">{{ $m['ikon'] }}</span>
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-sm font-medium">{{ $m['label'] }}</span>
+                                    <span class="block text-xs text-muted-foreground" x-text="jumlahDi({{ Js::from($idModul) }}) + ' dari {{ count($m['izin']) }} aksi aktif'"></span>
+                                </span>
+                                <x-ui.switch ::checked="jumlahDi({{ Js::from($idModul) }}) === {{ count($m['izin']) }}" @change="toggleKelompok({{ Js::from($idModul) }})" aria-label="Semua izin {{ $m['label'] }}" />
+                            </label>
+                            <div class="grid gap-0.5 border-t border-border p-1.5">
+                                @foreach ($m['izin'] as $iz)
+                                    <label class="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/50">
+                                        <x-ui.checkbox name="izin[]" value="{{ $iz['id'] }}" x-model="form.izin" class="mt-0.5"
+                                            ::disabled="form.super && wajibSuper.includes('{{ $iz['id'] }}')" />
+                                        <span class="min-w-0 flex-1 text-sm">
+                                            <span class="flex flex-wrap items-center gap-1.5">
+                                                {{ $iz['label'] }}
+                                                @if ($iz['belum_dipakai'])<x-ui.badge variant="outline" class="text-[10px]">Belum dipakai</x-ui.badge>@endif
+                                                <x-ui.badge x-show="form.super && wajibSuper.includes('{{ $iz['id'] }}')" variant="warning" class="text-[10px]">Wajib</x-ui.badge>
+                                            </span>
+                                            <span class="block text-xs text-muted-foreground">{{ $iz['ket'] }}</span>
+                                        </span>
+                                    </label>
                                 @endforeach
                             </div>
                         </div>
-                    </div>
+                    @endforeach
                 </div>
-
-                <div class="border-t border-[#e0e3e5] px-6 py-4 flex justify-end gap-2 shrink-0 bg-white rounded-b-2xl">
-                    <button type="button" @click="modalTambah = false"
-                            class="rounded-xl border border-[#c0c8cb] px-5 py-2.5 text-[14px] font-medium text-[#40484b] hover:bg-[#f2f4f6] transition-colors">Batal</button>
-                    <button type="submit"
-                            class="inline-flex items-center gap-2 rounded-xl bg-[#2C5F6F] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#1E414C] transition-all active:scale-95">
-                        <span class="material-symbols-outlined text-[18px]">save</span> Simpan Peran
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-    </template>
-
-    {{-- Modal Ubah Peran --}}
-    <template x-teleport="body">
-    <div x-show="modalUbah" x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/60 px-4"
-         style="backdrop-filter:blur(2px)">
-        <div @click.outside="modalUbah = false"
-             class="relative bg-[#f7f9fb] rounded-2xl shadow-2xl w-full flex flex-col"
-             style="max-width:880px;">
-
-            {{-- Header --}}
-            <div class="flex items-center gap-3 px-6 py-4 border-b border-[#e0e3e5] shrink-0 bg-white rounded-t-2xl">
-                <div class="w-9 h-9 rounded-xl bg-[#2C5F6F]/10 flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-[20px] text-[#2C5F6F]">edit_square</span>
-                </div>
-                <div class="flex-1 min-w-0">
-                    <h3 class="text-[15px] font-semibold text-[#001a22] leading-tight">Ubah Peran</h3>
-                    <p class="text-[12px] text-[#40484b] mt-0.5 truncate" x-text="editData.nama_peran"></p>
-                </div>
-                <button type="button" @click="modalUbah = false"
-                        class="p-2 rounded-xl hover:bg-[#f2f4f6] text-[#40484b] transition-colors shrink-0">
-                    <span class="material-symbols-outlined text-[20px]">close</span>
-                </button>
+                {{-- izin wajib Super Admin tetap terkirim walau checkbox-nya dinonaktifkan --}}
+                <template x-for="id in (form.super ? wajibSuper : [])" :key="id"><input type="hidden" name="izin[]" :value="id"></template>
+                @foreach (['izin', 'izin.*'] as $e)
+                    @error($e)<p class="text-xs font-medium text-destructive">{{ $message }}</p>@enderror
+                @endforeach
             </div>
 
-            <form method="POST" :action="'{{ url('admin/peran') }}/' + editData.id" class="flex flex-col flex-1 min-h-0">
-                @csrf
-                @method('PUT')
-                <input type="hidden" name="_form" value="ubah">
-                <input type="hidden" name="edit_id" :value="editData.id">
-
-                <div class="overflow-y-auto px-6 py-5 space-y-5" style="max-height:calc(90vh - 140px)">
-
-                    <div x-show="editData.nama_peran === 'Super Admin'"
-                         class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 flex items-start gap-3">
-                        <span class="material-symbols-outlined text-blue-600 text-[20px] mt-0.5 shrink-0">info</span>
-                        <p class="text-[13px] text-blue-700">Izin <strong>"Kelola Peran"</strong> wajib tetap aktif untuk menjaga integritas Super Admin.</p>
-                    </div>
-
-                    {{-- Section: Informasi Peran --}}
-                    <div class="bg-white rounded-xl border border-[#e0e3e5] shadow-sm overflow-hidden">
-                        <div class="px-5 py-3 border-b border-[#e0e3e5]">
-                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#2C5F6F]">Informasi Peran</p>
-                        </div>
-                        <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-[13px] font-medium text-[#191c1e] mb-1.5">Nama Peran <span class="text-rose-600">*</span></label>
-                                <input name="nama_peran" type="text" x-model="editData.nama_peran" required maxlength="255"
-                                       class="block w-full rounded-lg border border-[#c0c8cb] bg-white px-3 py-2.5 text-sm text-[#191c1e] shadow-sm focus:border-[#2C5F6F] focus:outline-none focus:ring-2 focus:ring-[#2C5F6F]/20 transition-all @error('nama_peran') border-rose-400 bg-rose-50 @enderror">
-                                @error('nama_peran')<p class="mt-1 text-[12px] text-rose-600 flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">error</span>{{ $message }}</p>@enderror
-                            </div>
-                            <div>
-                                <label class="block text-[13px] font-medium text-[#191c1e] mb-1.5">Deskripsi <span class="text-[12px] font-normal text-[#40484b]">(opsional)</span></label>
-                                <textarea name="deskripsi" rows="3" maxlength="1000" x-model="editData.deskripsi"
-                                          class="block w-full rounded-lg border border-[#c0c8cb] bg-white px-3 py-2.5 text-sm text-[#191c1e] shadow-sm focus:border-[#2C5F6F] focus:outline-none focus:ring-2 focus:ring-[#2C5F6F]/20 resize-none transition-all"></textarea>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Section: Daftar Izin --}}
-                    <div class="bg-white rounded-xl border border-[#e0e3e5] shadow-sm overflow-hidden">
-                        <div class="px-5 py-3 border-b border-[#e0e3e5] flex items-center justify-between">
-                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#2C5F6F]">Daftar Izin <span class="text-rose-500 ml-0.5">*</span></p>
-                            <div class="flex gap-2">
-                                <button type="button" @click="centangSemua('modal-ubah-izin')"
-                                        class="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-medium text-[#2C5F6F] border border-[#2C5F6F]/30 bg-[#2C5F6F]/5 rounded-lg hover:bg-[#2C5F6F]/10 transition-colors">
-                                    <span class="material-symbols-outlined text-[13px]">check_circle</span> Centang Semua
-                                </button>
-                                <button type="button" @click="batalkanSemua('modal-ubah-izin')"
-                                        class="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-medium text-[#40484b] border border-[#c0c8cb] bg-white rounded-lg hover:bg-[#f2f4f6] transition-colors">
-                                    <span class="material-symbols-outlined text-[13px]">cancel</span> Batalkan
-                                </button>
-                            </div>
-                        </div>
-                        <div class="p-4">
-                            <div id="modal-ubah-izin" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                @foreach ($kelompokIzin as $labelKelompok => $daftar)
-                                    @php $gId = 'u-kg-' . \Illuminate\Support\Str::slug($labelKelompok); @endphp
-                                    <div class="border border-[#e0e3e5] rounded-xl overflow-hidden hover:border-[#2C5F6F]/40 transition-colors">
-                                        <div class="flex items-center justify-between px-4 py-2.5 bg-[#f7f9fb] border-b border-[#e0e3e5]">
-                                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#40484b]">{{ $labelKelompok }}</p>
-                                            <div class="flex gap-1">
-                                                <button type="button" @click="centangSemuaKelompok('{{ $gId }}')"
-                                                        class="px-2 py-0.5 text-[10px] font-semibold text-[#2C5F6F] hover:bg-[#2C5F6F]/10 rounded-md transition-colors">+ Semua</button>
-                                                <button type="button" @click="batalkanSemuaKelompok('{{ $gId }}')"
-                                                        class="px-2 py-0.5 text-[10px] font-semibold text-[#40484b] hover:bg-[#f2f4f6] rounded-md transition-colors">− Semua</button>
-                                            </div>
-                                        </div>
-                                        <div id="{{ $gId }}" class="divide-y divide-[#f2f4f6]">
-                                            @foreach ($daftar as $izin)
-                                                @php $izinWajib = $izin->kode_izin === 'peran.kelola'; @endphp
-                                                <label class="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-[#f7f9fb] transition-colors select-none"
-                                                       :class="{{ $izinWajib ? 'true' : 'false' }} && editData.nama_peran === 'Super Admin' ? 'bg-amber-50/60' : ''">
-                                                    <input type="checkbox" name="izin[]" value="{{ $izin->id }}"
-                                                           {{ $errors->any() && old('_form') === 'ubah' && in_array($izin->id, (array) old('izin', [])) ? 'checked' : '' }}
-                                                           :disabled="{{ $izinWajib ? 'true' : 'false' }} && editData.nama_peran === 'Super Admin'"
-                                                           class="w-4 h-4 rounded border-[#c0c8cb] text-[#2C5F6F] focus:ring-[#2C5F6F] shrink-0 disabled:cursor-not-allowed disabled:opacity-60">
-                                                    <span class="text-[13px] text-[#191c1e] leading-snug flex-1">
-                                                        {{ $izin->deskripsi }}
-                                                        @if($izinWajib)
-                                                            <span x-show="editData.nama_peran === 'Super Admin'" class="ml-1.5 inline-block rounded-md border border-amber-500 bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">Wajib</span>
-                                                            <input type="hidden" name="izin[]" value="{{ $izin->id }}"
-                                                                   :disabled="editData.nama_peran !== 'Super Admin'">
-                                                        @endif
-                                                    </span>
-                                                </label>
-                                            @endforeach
-                                        </div>
-                                    </div>
-                                @endforeach
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="border-t border-[#e0e3e5] px-6 py-4 flex justify-end gap-2 shrink-0 bg-white rounded-b-2xl">
-                    <button type="button" @click="modalUbah = false"
-                            class="rounded-xl border border-[#c0c8cb] px-5 py-2.5 text-[14px] font-medium text-[#40484b] hover:bg-[#f2f4f6] transition-colors">Batal</button>
-                    <button type="submit"
-                            class="inline-flex items-center gap-2 rounded-xl bg-[#2C5F6F] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#1E414C] transition-all active:scale-95">
-                        <span class="material-symbols-outlined text-[18px]">save</span> Perbarui Peran
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-    </template>
-
-    {{-- Delete Modal --}}
-    <div x-show="modalHapus" x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center bg-[#191c1e]/50 px-4">
-        <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl" @click.outside="modalHapus = false">
-            <h3 class="text-[16px] leading-[24px] font-semibold text-[#191c1e]">Hapus Peran</h3>
-            <p class="mt-2 text-[14px] leading-[20px] text-[#40484b]">
-                Apakah Anda yakin ingin menghapus peran <span class="font-semibold text-[#191c1e]" x-text="namaHapus"></span>?
-                Tindakan ini tidak dapat dibatalkan.
-            </p>
-            <div class="mt-6 flex justify-end gap-2">
-                <button type="button" @click="modalHapus = false"
-                        class="rounded-xl border border-[#c0c8cb] bg-white px-4 py-2.5 text-[14px] leading-[20px] font-medium text-[#191c1e] hover:bg-[#f2f4f6] transition-all">
-                    Batal
-                </button>
-                <form :action="`{{ url('admin/peran') }}/${idHapus}`" method="POST">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit"
-                            class="rounded-xl bg-[#ba1a1a] px-4 py-2.5 text-[14px] leading-[20px] font-semibold text-white hover:brightness-110 transition-all">
-                        Hapus
-                    </button>
-                </form>
+            <div class="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+                <x-ui.button variant="outline" @click="modalForm = false">Batal</x-ui.button>
+                <x-ui.button type="submit"><span class="material-symbols-outlined">save</span><span x-text="mode === 'tambah' ? 'Simpan peran' : 'Simpan perubahan'"></span></x-ui.button>
             </div>
-        </div>
-    </div>
+        </form>
+    </x-ui.dialog>
+
+    @include('admin.alat-tes._konfirmasi')
 </div>
 
-<style>[x-cloak] { display: none !important; }</style>
+<script>
+function kelolaPeran(cfg) {
+    const kosong = () => ({ id: '', nama_peran: '', deskripsi: '', izin: [], sistem: false, peserta: false, super: false });
+    return {
+        ...cfg,
+        modalForm: false, mode: 'tambah', form: kosong(),
+        konfirmasi: { buka: false, judul: '', pesan: '', url: '', label: 'Hapus' },
+        init() { if (cfg.formAwal?.data || cfg.formAwal?.mode === 'tambah') this.bukaForm(cfg.formAwal.mode, cfg.formAwal.data ?? {}); },
+        pilih(id) { this.aktif = id; const u = new URL(location); u.searchParams.set('peran', id); u.searchParams.delete('ubah'); u.searchParams.delete('tambah'); history.replaceState(null, '', u); },
+        bukaForm(mode, data) { this.mode = mode; this.form = { ...kosong(), ...data }; this.modalForm = true; },
+        semuaId() { return [...document.querySelectorAll('[name="izin[]"][type=checkbox]')].map(el => el.value); },
+        jumlahDi(ids) { return ids.filter(id => this.form.izin.includes(id)).length; },
+        toggleKelompok(ids) {
+            this.form.izin = this.jumlahDi(ids) === ids.length
+                ? this.form.izin.filter(id => !ids.includes(id) || (this.form.super && this.wajibSuper.includes(id)))
+                : [...new Set([...this.form.izin, ...ids])];
+        },
+        tanya(opsi) { this.konfirmasi = { label: 'Hapus', ...opsi, buka: true }; },
+    };
+}
+</script>
 @endsection

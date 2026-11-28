@@ -18,41 +18,36 @@ class PosisiController extends Controller
     public function index(Request $request): View
     {
         $kataKunci = $request->input('cari');
-        $filterDepartemenId = $request->input('departemen');
+        $filterDepartemen = $request->input('departemen');
 
-        $query = Posisi::with('departemen')
-            ->orderBy('departemen_id')
-            ->orderBy('nama_posisi');
-
-        $query->when($kataKunci, function ($q) use ($kataKunci) {
-            $q->where('nama_posisi', 'like', '%' . $kataKunci . '%');
-        });
-
-        $query->when($filterDepartemenId, function ($q) use ($filterDepartemenId) {
-            $q->where('departemen_id', $filterDepartemenId);
-        });
-
-        $perPage = $this->getPerPage($request, 15);
-
-        $posisi = $query->paginate($perPage)->withQueryString();
-        $departemen = Departemen::orderBy('nama_departemen')->get();
+        $posisi = Posisi::with('departemen')->withCount(['karyawan', 'kandidat'])
+            ->when($kataKunci, fn ($q) => $q->where('nama_posisi', 'like', '%' . $kataKunci . '%'))
+            ->when($filterDepartemen, fn ($q) => $q->where('departemen_id', $filterDepartemen))
+            ->join('departemen', 'departemen.id', '=', 'posisi.departemen_id')
+            ->orderBy('departemen.nama_departemen')->orderBy('posisi.nama_posisi')
+            ->select('posisi.*')
+            ->paginate($this->getPerPage($request, 20))
+            ->withQueryString();
 
         return view('admin.posisi.index', [
-            'posisi' => $posisi,
-            'departemen' => $departemen,
-            'kataKunci' => $kataKunci,
-            'filterDepartemen' => $filterDepartemenId,
+            'posisi'           => $posisi,
+            'departemen'       => Departemen::withCount('posisi')->orderBy('nama_departemen')->get(),
+            'kataKunci'        => $kataKunci,
+            'filterDepartemen' => $filterDepartemen,
+            'ringkasan'        => (object) [
+                'posisi'   => Posisi::count(),
+                'karyawan' => \App\Models\DataKaryawan::whereHas('posisi')->count(),
+                'kandidat' => \App\Models\ProfilKandidat::whereHas('posisi')->count(),
+                'kosong'   => Posisi::doesntHave('karyawan')->doesntHave('kandidat')->count(),
+            ],
         ]);
     }
 
     public function store(SimpanPosisiRequest $request): RedirectResponse
     {
-        Posisi::updateOrCreate(
-            ['nama_posisi' => $request->nama_posisi, 'departemen_id' => $request->departemen_id],
-            ['nama_posisi' => $request->nama_posisi, 'departemen_id' => $request->departemen_id]
-        );
+        Posisi::create($request->validated());
 
-        return redirect()->route('admin.posisi.index')
+        return redirect()->route('admin.posisi.index', ['departemen' => $request->departemen_id])
             ->with($this::FLASH_SUCCESS, 'Data posisi berhasil ditambahkan.');
     }
 
@@ -60,21 +55,25 @@ class PosisiController extends Controller
     {
         $posisi->update($request->validated());
 
-        return redirect()->route('admin.posisi.index')
+        return redirect()->back()
             ->with($this::FLASH_SUCCESS, 'Data posisi berhasil diperbarui.');
     }
 
     public function destroy(Posisi $posisi): RedirectResponse
     {
-        if ($posisi->karyawan()->exists()) {
-            return redirect()->back()->with('error', 'Tidak dapat menghapus posisi yang masih memiliki karyawan terkait.');
+        if ($n = $posisi->karyawan()->count()) {
+            return redirect()->back()->with($this::FLASH_ERROR, "Tidak dapat menghapus posisi yang masih dipakai {$n} karyawan.");
+        }
+        // profil_kandidat.posisi_id merujuk ke sini; soft delete tidak memicu FK sehingga kandidat kehilangan posisi lamarannya
+        if ($n = $posisi->kandidat()->count()) {
+            return redirect()->back()->with($this::FLASH_ERROR, "Tidak dapat menghapus posisi yang masih dilamar {$n} kandidat.");
         }
 
         $posisi->deleted_by = Auth::id();
         $posisi->save();
         $posisi->delete();
 
-        return redirect()->route('admin.posisi.index')
+        return redirect()->back()
             ->with($this::FLASH_SUCCESS, 'Data posisi berhasil dihapus.');
     }
 

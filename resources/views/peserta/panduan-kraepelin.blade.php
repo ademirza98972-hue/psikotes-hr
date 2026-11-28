@@ -1,163 +1,140 @@
-@extends('layouts.peserta', ['judulHalaman' => 'Panduan Kraepelin'])
+@extends('layouts.peserta', ['judulHalaman' => 'Panduan Kraepelin', 'modeFokus' => true])
+
+@php
+    $kolom = $info['jumlah_soal'] ?? 0;
+    $menit = $info['durasi_menit'] ?? null;
+    $perKolom = $info['detik_per_soal'] ?? null;
+
+    $aturan = array_filter([
+        ['arrow_upward', 'Dari bawah ke atas', 'Mulai dari pasangan angka paling bawah, naik satu per satu.'],
+        ['looks_one', 'Tulis angka satuan saja', 'Hasil 14 ditulis 4, hasil 10 ditulis 0.'],
+        $perKolom
+            ? ['timer', "{$perKolom} detik per kolom", 'Saat waktu habis, kolom berganti otomatis walaupun belum selesai. Lanjutkan saja di kolom baru.']
+            : ['east', 'Kolom berganti setelah selesai', 'Kolom berikutnya muncul setelah semua pasangan di kolom ini dijawab.'],
+        $perKolom
+            ? ['backspace', 'Jawaban tidak bisa dihapus', 'Tombol hapus dinonaktifkan karena waktu per kolom berjalan. Ketik dengan teliti.']
+            : ['backspace', 'Bisa menghapus', 'Tekan ⌫ atau Backspace untuk memperbaiki jawaban terakhir.'],
+        ['speed', 'Cepat dan teliti', 'Jumlah jawaban dan ketepatannya sama-sama dinilai. Jangan berhenti terlalu lama di satu pasangan.'],
+        ['keyboard', 'Pakai keyboard atau tombol layar', 'Angka 0–9 di keyboard (termasuk numpad) atau tombol angka di layar.'],
+    ]);
+@endphp
 
 @section('content')
-@php
-$adaTimerKolom = (bool) ($alatTes?->batas_waktu_per_soal_aktif);
-$detikKolom    = $alatTes?->batas_waktu_per_soal_detik;
-$adaTimerTotal = (bool) ($alatTes?->durasi_total_menit);
+<div class="mx-auto max-w-2xl space-y-5 pb-8">
 
-if ($adaTimerTotal && $adaTimerKolom) {
-    $infoWaktu = $alatTes->durasi_total_menit . ' menit total · ' . $detikKolom . ' detik per kolom';
-    $ikonWaktu = 'schedule';
-} elseif ($adaTimerTotal) {
-    $infoWaktu = $alatTes->durasi_total_menit . ' menit';
-    $ikonWaktu = 'schedule';
-} elseif ($adaTimerKolom) {
-    $infoWaktu = $detikKolom . ' detik per kolom';
-    $ikonWaktu = 'timer';
-} else {
-    $infoWaktu = 'Tidak ada batas waktu';
-    $ikonWaktu = 'timer_off';
-}
-@endphp
-<div class="max-w-2xl mx-auto pb-8 space-y-5">
-
-    {{-- Header --}}
-    <div>
-        <div class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 mb-3"
-             style="background:#fef3c7;color:#b45309;border:1px solid #fde68a">
-            <span class="material-symbols-outlined text-[14px]">calculate</span>
-            <span class="text-[11px] font-bold uppercase tracking-wider">Kraepelin — Kecepatan & Ketelitian</span>
-        </div>
-        <h2 class="text-[22px] font-semibold text-[#00303c]">Tes Penjumlahan Kraepelin</h2>
-        <div class="flex flex-wrap items-center gap-3 mt-2">
-            <span class="inline-flex items-center gap-1 text-[12px] text-[#40484b]">
-                <span class="material-symbols-outlined text-[14px]">view_column</span>
-                50 kolom
-            </span>
-            <span class="text-[#c0c8cb]">·</span>
-            <span class="inline-flex items-center gap-1 text-[12px] text-[#40484b]">
-                <span class="material-symbols-outlined text-[14px]">{{ $ikonWaktu }}</span>
-                {{ $infoWaktu }}
-            </span>
-        </div>
-    </div>
-
-    {{-- Cara Pengerjaan --}}
-    <div class="rounded-xl border border-[#e0e3e5] bg-white shadow-sm">
-        <div class="border-b border-[#e0e3e5] px-6 py-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-[#2C5F6F]">Cara Pengerjaan</p>
-        </div>
-        <div class="px-6 py-5 space-y-3">
-            <p class="text-[14px] text-[#191c1e] leading-relaxed">
-                Setiap kolom berisi <strong>deretan angka</strong> (0–9). Jumlahkan dua angka yang berdekatan, dimulai dari <strong>bawah ke atas</strong>, lalu masukkan <strong>angka satuannya saja</strong> dari hasil penjumlahan tersebut.
-            </p>
-            <div class="rounded-lg px-4 py-3 flex items-start gap-2"
-                 style="background:#fef3c7;border:1px solid #fde68a">
-                <span class="material-symbols-outlined text-[16px] shrink-0 mt-0.5" style="color:#b45309">lightbulb</span>
-                <p class="text-[13px]" style="color:#b45309">
-                    Jika penjumlahan menghasilkan <strong>dua digit</strong> (misal 15), tulis hanya angka <strong>satuan</strong>-nya saja (tulis 5).
-                </p>
-            </div>
-        </div>
-    </div>
-
-    {{-- Yang Perlu Diperhatikan --}}
-    <div class="rounded-xl border border-[#e0e3e5] bg-white shadow-sm">
-        <div class="border-b border-[#e0e3e5] px-6 py-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-[#2C5F6F]">Yang Perlu Diperhatikan</p>
-        </div>
-        <div class="divide-y divide-[#f0f2f3]">
-            @php
-            $rules = [
-                'Kerjakan dari <strong>bawah ke atas</strong> dalam satu kolom sebelum berpindah ke kolom berikutnya.',
-                'Tulis hanya <strong>angka satuan</strong> dari hasil penjumlahan — abaikan puluhannya.',
-                $adaTimerKolom
-                    ? 'Setiap kolom dikerjakan dalam <strong>' . $detikKolom . ' detik</strong>. Kolom berpindah otomatis saat waktu habis.'
-                    : 'Pindah kolom dilakukan <strong>secara manual</strong> saat Anda selesai.',
-                'Kerjakan <strong>secepat dan seteliti</strong> mungkin — kecepatan dan ketepatan sama-sama dinilai.',
-            ];
-            @endphp
-            @foreach($rules as $i => $rule)
-            <div class="flex items-start gap-4 px-6 py-4">
-                <div class="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold text-white mt-0.5"
-                     style="background:#b45309;min-width:1.5rem">{{ $i + 1 }}</div>
-                <p class="text-[13px] text-[#40484b] leading-relaxed pt-0.5">{!! $rule !!}</p>
-            </div>
-            @endforeach
-        </div>
-    </div>
-
-    {{-- Contoh --}}
-    <div class="rounded-xl border border-[#e0e3e5] bg-white shadow-sm">
-        <div class="border-b border-[#e0e3e5] px-6 py-4">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-[#2C5F6F]">Contoh</p>
-        </div>
-        <div class="px-6 py-5">
-            <p class="text-[12px] text-[#71787c] mb-5">Pengerjaan dimulai dari pasangan angka paling <strong>bawah</strong>, naik ke atas satu per satu:</p>
-
-            {{-- Visual kolom mirip tampilan asli --}}
-            <div class="flex justify-center gap-10">
-                <div class="text-center">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-[#71787c] mb-3">Tampilan Kolom</p>
-                    <div class="inline-flex flex-col items-center border border-[#e0e3e5] rounded-xl overflow-hidden bg-white">
-                        @php
-                        // Tampilkan dari atas ke bawah, pasangan aktif (kuning) di bawah
-                        $baris = [
-                            ['angka' => 5, 'aktif' => false],
-                            ['angka' => 3, 'aktif' => false],
-                            ['angka' => 8, 'aktif' => false],
-                            ['angka' => 6, 'aktif' => true],   // pasangan aktif atas
-                            ['angka' => 4, 'aktif' => true],   // pasangan aktif bawah
-                        ];
-                        @endphp
-                        @foreach($baris as $b)
-                        <div class="w-14 h-12 flex items-center justify-center text-[20px] font-bold font-mono border-b border-[#f0f2f3] last:border-0
-                                    {{ $b['aktif'] ? '' : 'text-[#191c1e]' }}"
-                             @if($b['aktif']) style="background:#fef3c7;color:#b45309" @endif>
-                            {{ $b['angka'] }}
-                        </div>
-                        @endforeach
-                    </div>
-                    <p class="text-[10px] text-[#71787c] mt-2">↑ bawah</p>
-                </div>
-
-                <div class="flex flex-col justify-center gap-4 text-[13px] text-[#40484b]">
-                    <div class="rounded-lg px-4 py-3 border border-[#e0e3e5] bg-[#f8fbfc]">
-                        <p class="font-semibold text-[#191c1e] mb-1">Pasangan aktif (kuning): 6 dan 4</p>
-                        <p>6 + 4 = 10 → tulis <strong class="text-[#b45309]">0</strong></p>
-                    </div>
-                    <div class="rounded-lg px-4 py-3 border border-[#e0e3e5] bg-[#f8fbfc]">
-                        <p class="font-semibold text-[#191c1e] mb-1">Pasangan berikutnya (naik): 8 dan 6</p>
-                        <p>8 + 6 = 14 → tulis <strong class="text-[#b45309]">4</strong></p>
-                    </div>
-                    <div class="rounded-lg px-4 py-3 border border-[#e0e3e5] bg-[#f8fbfc]">
-                        <p class="font-semibold text-[#191c1e] mb-1">Terus naik: 3 dan 8</p>
-                        <p>3 + 8 = 11 → tulis <strong class="text-[#b45309]">1</strong></p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="mt-5 rounded-lg bg-[#f7f9fb] border border-[#e0e3e5] px-4 py-3 flex items-start gap-2">
-                <span class="material-symbols-outlined text-[15px] text-[#2C5F6F] shrink-0 mt-0.5">info</span>
-                <p class="text-[12px] text-[#40484b] leading-relaxed">Dua angka yang disorot kuning adalah pasangan yang sedang dikerjakan. Masukkan angka satuan dari jumlahnya menggunakan keypad di layar.</p>
-            </div>
-        </div>
-    </div>
-
-    {{-- Tombol Mulai --}}
-    <form method="POST" action="{{ route('peserta.tes.panduan-kraepelin-mulai', $sesiId) }}">
-        @csrf
-        <button type="submit"
-                class="w-full inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-[15px] font-semibold text-white shadow-sm transition-all active:scale-95"
-                style="background:#b45309">
-            <span class="material-symbols-outlined text-[18px]">play_arrow</span>
-            Mulai Kraepelin
-        </button>
-        <p class="mt-2 text-center text-[11px] text-[#71787c]">
-            Pastikan Anda siap sebelum memulai
+    <div class="space-y-2">
+        <x-ui.badge variant="outline" class="font-mono">KRP · Kecepatan &amp; Ketelitian</x-ui.badge>
+        <h1 class="text-2xl font-semibold tracking-tight">Tes Penjumlahan Kraepelin</h1>
+        <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">view_column</span>{{ $kolom }} kolom</span>
+            @if ($jumlahPenjumlahan)
+                <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">add</span>{{ $jumlahPenjumlahan }} penjumlahan per kolom</span>
+            @endif
+            @if ($perKolom)
+                <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">avg_pace</span>{{ $perKolom }} detik per kolom</span>
+            @endif
+            <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">timer</span>{{ $menit ? "Maks. {$menit} menit" : 'Tanpa batas waktu' }}</span>
         </p>
+    </div>
+
+    {{-- CARA --}}
+    <x-ui.card class="overflow-hidden">
+        <div class="flex items-center gap-2 border-b border-border px-5 py-3">
+            <span class="material-symbols-outlined text-[18px] text-brand-teal">help</span>
+            <h2 class="text-sm font-semibold">Cara Mengerjakan</h2>
+        </div>
+        <div class="space-y-4 p-5">
+            <p class="text-sm leading-relaxed">
+                Setiap kolom berisi deretan angka 0–9. Jumlahkan <strong>dua angka yang bersebelahan</strong>, mulai dari <strong>paling bawah</strong>, lalu ketik <strong>angka satuannya saja</strong>. Pasangan yang sedang dikerjakan ditandai kuning.
+            </p>
+            <x-ui.alert icon="lightbulb" title="Contoh: 7 + 8 = 15">
+                Ketik 5, bukan 15. Satu pasangan selalu dijawab dengan satu angka.
+            </x-ui.alert>
+        </div>
+    </x-ui.card>
+
+    {{-- LATIHAN --}}
+    @php $latihan = [4, 6, 8, 3, 5]; @endphp
+    <x-ui.card class="overflow-hidden" x-data="{
+        angka: {{ Js::from($latihan) }},
+        jawab: [],
+        get selesai() { return this.jawab.length >= this.angka.length - 1 },
+        benar(i) { return (this.angka[i] + this.angka[i + 1]) % 10 },
+        ketik(d) { if (!this.selesai) this.jawab.push(d) },
+        aktif(i) { return !this.selesai && (i === this.jawab.length || i === this.jawab.length + 1) },
+    }" @keydown.window="if (/^[0-9]$/.test($event.key)) ketik(parseInt($event.key))">
+        <div class="flex items-center justify-between gap-2 border-b border-border px-5 py-3">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px] text-brand-teal">touch_app</span>
+                <h2 class="text-sm font-semibold">Coba Latihan</h2>
+            </div>
+            <x-ui.button variant="ghost" size="sm" @click="jawab = []" x-show="jawab.length" x-cloak>
+                <span class="material-symbols-outlined">restart_alt</span>Ulangi
+            </x-ui.button>
+        </div>
+        <div class="flex flex-col items-center gap-6 p-5 sm:flex-row sm:items-center sm:justify-center sm:gap-10">
+            {{-- kolom: atas = angka terakhir --}}
+            <div class="flex flex-col-reverse">
+                <template x-for="(a, i) in angka" :key="i">
+                    <div class="relative">
+                        <div class="flex size-11 items-center justify-center rounded-lg border-2 text-lg font-bold tabular-nums transition-colors"
+                             :class="aktif(i) ? 'border-amber-400 bg-amber-100 text-amber-900' : (i < jawab.length ? 'border-border bg-muted/50 text-muted-foreground' : 'border-border bg-card')"
+                             x-text="a"></div>
+                        {{-- jawaban pasangan i (antara angka i dan i+1) --}}
+                        <template x-if="i < angka.length - 1">
+                            <span class="absolute -top-3 left-full ml-2 flex h-6 min-w-6 items-center justify-center rounded-md px-1 text-sm font-bold tabular-nums"
+                                  :class="i < jawab.length ? (jawab[i] === benar(i) ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700') : (i === jawab.length && !selesai ? 'border-2 border-dashed border-amber-400 text-amber-600' : 'text-transparent')"
+                                  x-text="i < jawab.length ? jawab[i] : '?'"></span>
+                        </template>
+                        <div class="h-1.5" x-show="i > 0"></div>
+                    </div>
+                </template>
+            </div>
+            <div class="w-full max-w-56 space-y-3">
+                <p class="min-h-10 text-center text-sm" x-show="!selesai">
+                    <span x-text="angka[jawab.length]"></span> + <span x-text="angka[jawab.length + 1]"></span> = ?
+                    <span class="block text-xs text-muted-foreground">ketik angka satuannya</span>
+                </p>
+                <p class="min-h-10 text-center text-sm font-medium" x-show="selesai" x-cloak
+                   :class="jawab.every((j, i) => j === benar(i)) ? 'text-emerald-700' : 'text-amber-700'"
+                   x-text="jawab.every((j, i) => j === benar(i)) ? 'Semua benar. Begitu caranya.' : 'Ada yang keliru (merah). Coba ulangi.'"></p>
+                <div class="grid grid-cols-5 gap-1.5">
+                    @foreach ([1, 2, 3, 4, 5, 6, 7, 8, 9, 0] as $d)
+                        <button type="button" @click="ketik({{ $d }})" :disabled="selesai"
+                                class="h-10 rounded-md border border-border bg-background text-base font-semibold tabular-nums shadow-xs transition-colors hover:bg-accent disabled:opacity-40">{{ $d }}</button>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    </x-ui.card>
+
+    {{-- ATURAN --}}
+    <x-ui.card class="overflow-hidden">
+        <div class="flex items-center gap-2 border-b border-border px-5 py-3">
+            <span class="material-symbols-outlined text-[18px] text-brand-teal">rule</span>
+            <h2 class="text-sm font-semibold">Yang Perlu Diperhatikan</h2>
+        </div>
+        <ul class="divide-y divide-border">
+            @foreach ($aturan as [$ikon, $judul, $teks])
+                <li class="flex gap-3 px-5 py-3.5">
+                    <span class="material-symbols-outlined mt-0.5 text-[18px] text-muted-foreground">{{ $ikon }}</span>
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium">{{ $judul }}</p>
+                        <p class="text-xs leading-relaxed text-muted-foreground">{{ $teks }}</p>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    </x-ui.card>
+
+    <form method="POST" action="{{ route('peserta.tes.panduan-kraepelin-mulai', $sesiId) }}" data-panduan-form class="space-y-2">
+        @csrf
+        <x-ui.button type="submit" size="lg" class="w-full">
+            <span class="material-symbols-outlined">play_arrow</span>Mulai Kraepelin
+        </x-ui.button>
+        <p class="text-center text-xs text-muted-foreground">Tes berjalan dalam layar penuh. Waktu kolom pertama langsung berjalan setelah tombol ini ditekan.</p>
     </form>
 
 </div>
+@include('peserta._monitor_tes')
 @endsection

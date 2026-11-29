@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #59 — PDF laporan berantakan: tabel menyempit, konten menempel tepi kertas, halaman kosong
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `resources/views/admin/hasil-tes/pdf.blade.php` |
+| Masalah | Di PDF unduhan: tabel Identitas & Hasil Utama lebih sempit dari bingkai kotaknya, garis header hanya sepanjang isi, konten menempel ke tepi kertas (margin 0), halaman 2 hanya berisi judul "LAMPIRAN" (kosong), halaman EPPS lanjutan nyaris kosong, total 8 halaman. |
+| Akar | `table` tanpa `width:100%` (dompdf menyusutkan tabel ke isinya); `* { margin:0 }` ikut menghapus margin `@page` di dompdf; `table`/`.container-formal { page-break-inside: avoid }` mendorong tabel panjang utuh ke halaman berikutnya sehingga tersisa halaman kosong. |
+| Fix | Semua tabel `width:100%` (tabel logo di header memakai kelas `pas`); reset margin hanya untuk elemen tertentu; bingkai kotak per bagian diganti judul bergaris bawah; lebar kolom identitas (17/33%) & hasil utama (18/36%); tabel boleh berlanjut antar-halaman per baris (`tr { page-break-inside: avoid }`, `thead` diulang); jarak narasi & tanda tangan dirapatkan agar halaman 1 muat. |
+| Verifikasi | PDF Noor Aisyah (4 alat tes) dirender & dicek per halaman: 8 → 7 halaman, halaman 1 memuat identitas sampai tanda tangan, margin kiri 40 pt (≈14 mm), tidak ada halaman kosong, tidak ada glyph rusak. Suite **104/104**. |
+| Pelajaran | Di dompdf: selalu `width:100%` pada tabel, jangan reset margin lewat `*`, dan hindari `page-break-inside: avoid` pada tabel yang bisa lebih panjang dari satu halaman. |
+| Log Keyword | PDF berantakan, dompdf, tabel sempit, halaman kosong, margin PDF, page-break-inside, pdf.blade |
+| Deploy | Tidak ada langkah tambahan. |
+
+---
+
 ### Fix #58 — Halaman error bawaan Laravel berbahasa Inggris (mis. "419 Page Expired" saat login dibiarkan terbuka)
 
 | Field | Detail |

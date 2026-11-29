@@ -5,7 +5,8 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>Psikogram - {{ $hasilTes['nama_peserta'] }}</title>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
+        * { box-sizing: border-box; }
+        p, div, h1, h2, h3, table { margin: 0; padding: 0; }
         body { font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #000; margin: 0; padding: 0; }
         .dokumen { width: 100%; box-sizing: border-box; }
         .company-name { font-weight: 700; font-size: 15px; margin: 0; }
@@ -13,28 +14,31 @@
         .rahasia-badge { border: 1px solid #b91c1c; color: #b91c1c; font-size: 8px; font-weight: bold; padding: 2px 6px; white-space: nowrap; }
         .doc-title { text-align: center; font-weight: 700; font-size: 13px; letter-spacing: 0.5px; margin: 8px 0 4px 0; }
         .doc-sub { text-align: center; font-size: 10px; color: #666; margin-bottom: 14px; }
-        .section-title { font-weight: 700; font-size: 11.5px; margin: 16px 0 8px 0; letter-spacing: 0.5px; text-transform: uppercase; }
+        .section-title { font-weight: 700; font-size: 11px; margin: 0 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #9ca3af; letter-spacing: 0.5px; text-transform: uppercase; }
         .sub-title { font-weight: 700; font-size: 10.5px; margin: 10px 0 4px 0; color: #333; }
-        table { border-collapse: collapse; font-size: 10px; margin-bottom: 6px; }
+        table { width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 6px; }
+        table.pas { width: auto; margin-bottom: 0; }
         td, th { border: 1px solid #000; padding: 3px 5px; vertical-align: middle; word-wrap: break-word; overflow-wrap: break-word; }
         .th-row td, .th-row th { background: #4b5563; color: #fff; font-weight: 700; }
         .th-row th { text-align: left; }
-        .label-cell { background: #f2f2f2; font-weight: 700; width: 110px; }
+        .label-cell { background: #f2f2f2; font-weight: 700; width: 17%; }
+        .isi-cell { width: 33%; }
         .mark { text-align: center; font-weight: 700; }
-        .narasi-box { padding: 8px; font-size: 10px; line-height: 1.7; text-align: justify; word-wrap: break-word; overflow-wrap: break-word; }
+        .narasi-box { padding: 8px; font-size: 10px; line-height: 1.5; text-align: justify; word-wrap: break-word; overflow-wrap: break-word; }
         .footnote { font-size: 8.5px; color: #888; border-top: 1px solid #ccc; padding-top: 6px; margin: 6px 0 4px 0; line-height: 1.6; }
         .access-denied { border: 1px dashed #999; padding: 24px; text-align: center; color: #666; font-size: 11px; margin-bottom: 14px; }
-        .ttd-space { margin-bottom: 36px; }
+        .ttd-space { margin-bottom: 30px; }
         .ttd-line { border-top: 1px solid #000; width: 150px; padding-top: 2px; }
-        .container-formal { border: 1px solid #000; padding: 12px; margin-bottom: 12px; }
+        .container-formal { margin-bottom: 12px; }
         .page2-header { border-bottom: 1px solid #000; padding-bottom: 6px; margin-bottom: 10px; }
         .page2-header .company-name { font-size: 12px; }
         .page2-header .company-sub { font-size: 9px; }
         .page2-header .rahasia-badge { font-size: 8px; padding: 2px 6px; }
         .page2-title { font-weight: 700; font-size: 11px; letter-spacing: 0.5px; margin-bottom: 10px; text-align: center; }
         .page-break { page-break-after: always; break-after: page; }
-        .container-formal { page-break-inside: avoid; }
-        table { page-break-inside: avoid; }
+        /* Tabel panjang boleh berlanjut ke halaman berikutnya (dulu didorong utuh → halaman kosong); baris tidak dipotong */
+        tr { page-break-inside: avoid; }
+        thead { display: table-header-group; }
         @page {
             size: A4 portrait;
             margin: 15mm 14mm 20mm 14mm;
@@ -69,7 +73,7 @@
     <table style="border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:14px; border-collapse:collapse;">
         <tr>
             <td style="border:none; padding:0; width:65%;">
-                <table style="border-collapse:collapse;">
+                <table class="pas">
                     <tr>
                         <td style="border:none; padding:0; width:40px; vertical-align:middle;">
                             <img src="{{ public_path('images/logo.png') }}" width="36" height="36">
@@ -96,33 +100,33 @@
         <table>
             <tr>
                 <td class="label-cell">Nama</td>
-                <td>{{ $hasilTes['nama_peserta'] }}</td>
+                <td class="isi-cell">{{ $hasilTes['nama_peserta'] }}</td>
                 <td class="label-cell">No. Peserta</td>
-                <td>{{ $hasilTes['no_peserta'] ?? 'HT-2026-XXX' }}</td>
+                <td class="isi-cell">{{ $hasilTes['no_peserta'] ?? 'HT-2026-XXX' }}</td>
             </tr>
             <tr>
                 <td class="label-cell">Jenis Peserta</td>
-                <td>{{ $hasilTes['jenis_peserta'] }}</td>
+                <td class="isi-cell">{{ $hasilTes['jenis_peserta'] }}</td>
                 <td class="label-cell">Departemen</td>
-                <td>{{ $hasilTes['departemen'] }}</td>
+                <td class="isi-cell">{{ $hasilTes['departemen'] }}</td>
             </tr>
             <tr>
                 <td class="label-cell">Posisi</td>
-                <td>{{ $hasilTes['posisi'] }}</td>
+                <td class="isi-cell">{{ $hasilTes['posisi'] }}</td>
                 <td class="label-cell">Nama Sesi</td>
-                <td>{{ $sesi['nama_sesi'] }}</td>
+                <td class="isi-cell">{{ $sesi['nama_sesi'] }}</td>
             </tr>
             <tr>
                 <td class="label-cell">Tanggal Pengerjaan</td>
-                <td>{{ $tglId($hasilTes['tanggal_pengerjaan']) }}</td>
+                <td class="isi-cell">{{ $tglId($hasilTes['tanggal_pengerjaan']) }}</td>
                 <td class="label-cell">Tujuan Tes</td>
-                <td>{{ $hasilTes['tujuan_tes'] }}</td>
+                <td class="isi-cell">{{ $hasilTes['tujuan_tes'] }}</td>
             </tr>
             <tr>
                 <td class="label-cell">Usia Saat Tes</td>
-                <td>{{ ($hasilTes['usia'] ?? null) !== null ? $hasilTes['usia'] . ' tahun' : '—' }}</td>
+                <td class="isi-cell">{{ ($hasilTes['usia'] ?? null) !== null ? $hasilTes['usia'] . ' tahun' : '—' }}</td>
                 <td class="label-cell">Pendidikan</td>
-                <td>{{ $hasilTes['pendidikan'] ?? '—' }}</td>
+                <td class="isi-cell">{{ $hasilTes['pendidikan'] ?? '—' }}</td>
             </tr>
         </table>
     </div>
@@ -132,7 +136,7 @@
         @php $sorotan = collect($hasilTes['ringkasan'] ?? [])->pluck('sorotan', 'bagian'); @endphp
         <div class="section-title">HASIL UTAMA</div>
         <table>
-            <thead class="th-row"><tr class="text-left"><th>Bagian</th><th>Alat Tes</th><th>Hasil Utama</th></tr></thead>
+            <thead class="th-row"><tr class="text-left"><th style="width:18%;">Bagian</th><th style="width:36%;">Alat Tes</th><th>Hasil Utama</th></tr></thead>
             <tbody>
                 @forelse ($hasilTes['hasil_alat_tes'] as $alat)
                 <tr><td><strong>{{ nama_bagian_laporan($alat) }}</strong></td><td>{{ $alat['nama_alat_tes'] }}</td><td>{{ $sorotan[nama_bagian_laporan($alat)] ?? '—' }}</td></tr>
@@ -210,7 +214,7 @@
     <table style="border-bottom:1px solid #000; padding-bottom:6px; margin-bottom:10px; border-collapse:collapse;" class="page2-header">
         <tr>
             <td style="border:none; padding:0; vertical-align:middle;">
-                <table style="border-collapse:collapse;">
+                <table class="pas">
                     <tr>
                         <td style="border:none; padding:0; width:32px; vertical-align:middle;">
                             <img src="{{ public_path('images/logo.png') }}" width="28" height="28">

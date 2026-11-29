@@ -171,6 +171,60 @@ class PengerjaanTesController extends Controller
             ->map(fn ($a) => $a->id);
     }
 
+    /**
+     * Alat tes pertama (sesuai urutan penugasan peserta) yang belum selesai, atau null bila semua selesai.
+     * Selesai = semua soal punya baris jawaban (boleh kosong) / semua kolom Kraepelin tersimpan,
+     * atau ditandai selesai di session (mis. waktu Kraepelin habis).
+     */
+    private function alatTesBelumSelesai(int $sesiId, array $daftarAlatTes, array $soalDummy, \Illuminate\Support\Collection $alatTesByKode): ?string
+    {
+        $userId = Auth::id();
+        $terjawab = JawabanPeserta::where('user_id', $userId)->where('sesi_tes_id', $sesiId)
+            ->join('soal', 'soal.id', '=', 'jawaban_peserta.soal_id')
+            ->whereIn('soal.alat_tes_id', $alatTesByKode->values())
+            ->selectRaw('soal.alat_tes_id, COUNT(*) as jumlah')->groupBy('soal.alat_tes_id')
+            ->pluck('jumlah', 'soal.alat_tes_id');
+        $kolomGrid = \App\Models\GridInputPeserta::where('user_id', $userId)->where('sesi_tes_id', $sesiId)
+            ->selectRaw('alat_tes_id, COUNT(DISTINCT kolom_ke) as jumlah')->groupBy('alat_tes_id')
+            ->pluck('jumlah', 'alat_tes_id');
+
+        foreach ($daftarAlatTes as $kodeAlat) {
+            $alatTesId = $alatTesByKode[$kodeAlat] ?? null;
+            if (!$alatTesId || !isset($soalDummy[$kodeAlat])) continue;
+
+            $isGrid = ($soalDummy[$kodeAlat]['soal'][0]['tipe_format'] ?? '') === 'grid';
+            $dikerjakan = (int) (($isGrid ? $kolomGrid : $terjawab)[$alatTesId] ?? 0);
+            $selesaiViaFlag = Session::get($this->sessionKey($sesiId, 'alat_tes_selesai_' . $kodeAlat), false);
+            if (!$selesaiViaFlag && $dikerjakan < count($soalDummy[$kodeAlat]['soal'])) {
+                return $kodeAlat;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Tutup satu alat tes (waktu habis / soal terakhir terlewati): soal yang belum dijawab dicatat kosong,
+     * jawaban yang sudah ada TIDAK diubah, lalu peserta lanjut ke alat tes berikutnya.
+     */
+    private function tutupAlatTes(int $sesiId, string $kodeAlat, array $soalDummy): void
+    {
+        if (($soalDummy[$kodeAlat]['soal'][0]['tipe_format'] ?? '') !== 'grid') {
+            $userId = Auth::id();
+            $soalIds = array_column($soalDummy[$kodeAlat]['soal'] ?? [], 'id');
+            $sudah = JawabanPeserta::where('user_id', $userId)->where('sesi_tes_id', $sesiId)->whereIn('soal_id', $soalIds)->pluck('soal_id')->all();
+            $kosong = array_map(fn ($id) => ['user_id' => $userId, 'sesi_tes_id' => $sesiId, 'soal_id' => $id,
+                'waktu_jawab' => now(), 'created_at' => now(), 'updated_at' => now()], array_diff($soalIds, $sudah));
+            foreach (array_chunk($kosong, 500) as $potongan) {
+                JawabanPeserta::insert($potongan);
+            }
+        }
+
+        Session::put($this->sessionKey($sesiId, 'alat_tes_selesai_' . $kodeAlat), true);
+        Session::put($this->sessionKey($sesiId, 'current_step'), 0);
+        Session::forget($this->sessionKey($sesiId, 'kode_alat_tes_aktif'));
+    }
+
     private function reorderSoalFlat(array $flat, string $kode, int $sesiId): array
     {
         if ($kode === 'IST') {
@@ -241,36 +295,14 @@ class PengerjaanTesController extends Controller
         $pesertaSesiTesId = $sesi['peserta_sesi_tes_id'];
         $alatTesByKode = $this->getAlatTesByKode($pesertaSesiTesId);
 
-        $userId = Auth::id();
-        $alatTesSudahSelesai = \App\Models\JawabanPeserta::where('user_id', $userId)
-            ->where('sesi_tes_id', $sesiId)
-            ->whereHas('soal', function($q) use ($alatTesByKode) {
-                $q->whereIn('alat_tes_id', $alatTesByKode);
-            })
-            ->with('soal')
-            ->get()
-            ->groupBy(fn($j) => $j->soal->alat_tes_id);
-
-        $kodeAlatTesAktif = null;
-        foreach ($daftarAlatTes as $kodeAlat) {
-            $alatTesId = $alatTesByKode[$kodeAlat] ?? null;
-            if (!$alatTesId) continue;
-
-            $totalSoal = count($soalDummy[$kodeAlat]['soal'] ?? []);
-            $totalDijawab = $alatTesSudahSelesai->get($alatTesId)?->count() ?? 0;
-
-            // Anggap selesai jika semua soal terjawab ATAU sudah melewati soal terakhir
-            // (flag kedua penting untuk alat tes ber-timer-per-soal yang soalnya boleh kosong)
-            $selesaiViaFlag = Session::get($this->sessionKey($sesiId, 'alat_tes_selesai_' . $kodeAlat), false);
-            if (!$selesaiViaFlag && $totalDijawab < $totalSoal) {
-                $kodeAlatTesAktif = $kodeAlat;
-                break;
-            }
-        }
-
+        $kodeAlatTesAktif = $this->alatTesBelumSelesai($sesiId, $daftarAlatTes, $soalDummy, $alatTesByKode);
         if (!$kodeAlatTesAktif) {
             return redirect()->route('peserta.tes.selesai', $sesiId);
         }
+
+        // Waktu mulai tes peserta (dipakai status "sedang mengerjakan" & penghapusan peserta), apa pun alat tes pertamanya
+        PesertaSesiTes::whereKey($pesertaSesiTesId)->whereNull('waktu_mulai')
+            ->update(['waktu_mulai' => now(), 'tanggal_pengerjaan' => now()->toDateString()]);
 
         $currentStep = (int) Session::get($this->sessionKey($sesiId, 'current_step'), 0);
 
@@ -386,7 +418,12 @@ class PengerjaanTesController extends Controller
             if ($sisaDetikPerSoal <= 0) {
                 Session::forget($timerPerSoalKey);
                 $nextStep = $currentStep + 1;
-                Session::put($this->sessionKey($sesiId, 'current_step'), $nextStep < count($daftarSoalFlat) ? $nextStep : 0);
+                if ($nextStep < count($daftarSoalFlat)) {
+                    Session::put($this->sessionKey($sesiId, 'current_step'), $nextStep);
+                } else {
+                    // Waktu soal terakhir habis: alat tes ini selesai (dulu kembali ke soal 1)
+                    $this->tutupAlatTes($sesiId, $kodeAlatTesAktif, $soalDummy);
+                }
                 return redirect()->route('peserta.tes.kerjakan', $sesiId);
             }
         }
@@ -464,7 +501,9 @@ class PengerjaanTesController extends Controller
                         }
                     }
                 }
-                return redirect()->route('peserta.tes.jawab', $sesiId)->withInput(['_method' => 'POST', 'auto_submit' => true]);
+                // Subtes terakhir habis: IST selesai, lanjut alat tes berikutnya (dulu GET ke rute POST → 405)
+                $this->tutupAlatTes($sesiId, $kodeAlatTesAktif, $soalDummy);
+                return redirect()->route('peserta.tes.kerjakan', $sesiId);
             }
         }
 
@@ -500,7 +539,9 @@ class PengerjaanTesController extends Controller
                 $sisaWaktuSesiDetik = max(0, $durasiSesiDetik - (now()->timestamp - $waktuMulaiSesi));
 
                 if ($sisaWaktuSesiDetik <= 0) {
-                    return redirect()->route('peserta.tes.selesai', $sesiId);
+                    // Waktu alat tes ini habis: tutup alat tes ini saja, alat tes berikutnya tetap dikerjakan
+                    $this->tutupAlatTes($sesiId, $kodeAlatTesAktif, $soalDummy);
+                    return redirect()->route('peserta.tes.kerjakan', $sesiId);
                 }
             }
         }
@@ -726,27 +767,13 @@ class PengerjaanTesController extends Controller
             return redirect()->route('peserta.tes.kerjakan', $sesiId)->with('error', 'Sesi tes tidak ditemukan.');
         }
 
-        $soalDummy     = $this->getSoalPeserta();
-        $daftarAlatTes = $sesi['daftar_alat_tes_ditugaskan'];
-        $userId        = Auth::id();
-
-        $pesertaSesiTesId = $sesi['peserta_sesi_tes_id'];
-        $alatTesByKode = $this->getAlatTesByKode($pesertaSesiTesId);
-
-        // Tandai alat tes aktif yang belum selesai dengan menyimpan jawaban kosong
+        // Waktu total alat tes aktif habis (dipanggil timer di browser). Dulu semua soal ditimpa kosong
+        // sehingga jawaban yang sudah diisi hilang; sekarang hanya soal yang belum dijawab yang dicatat kosong.
+        $soalDummy = $this->getSoalPeserta();
         $aktif = Session::get($this->sessionKey($sesiId, 'kode_alat_tes_aktif'));
-        if ($aktif && isset($soalDummy[$aktif])) {
-            $alatTesId = $alatTesByKode[$aktif] ?? null;
-            foreach ($soalDummy[$aktif]['soal'] as $soal) {
-                JawabanPeserta::updateOrCreate(
-                    ['user_id' => $userId, 'sesi_tes_id' => $sesiId, 'soal_id' => $soal['id']],
-                    ['opsi_dipilih_id' => null, 'jawaban_teks' => null, 'waktu_jawab' => now()]
-                );
-            }
+        if ($aktif && isset($soalDummy[$aktif]) && in_array($aktif, $sesi['daftar_alat_tes_ditugaskan'], true)) {
+            $this->tutupAlatTes($sesiId, $aktif, $soalDummy);
         }
-
-        Session::put($this->sessionKey($sesiId, 'current_step'), 0);
-        Session::forget($this->sessionKey($sesiId, 'kode_alat_tes_aktif'));
 
         return redirect()->route('peserta.tes.kerjakan', $sesiId);
     }
@@ -845,8 +872,7 @@ class PengerjaanTesController extends Controller
         if ($nextStep >= count($daftarSoalFlat)) {
             // Tandai alat tes ini selesai (penting untuk alat tes ber-timer-per-soal
             // yang soalnya boleh kosong, agar kerjakan() tidak load ulang dari Q1)
-            Session::put($this->sessionKey($sesiId, 'alat_tes_selesai_' . $kodeAlatTesAktif), true);
-            Session::put($this->sessionKey($sesiId, 'current_step'), 0);
+            $this->tutupAlatTes($sesiId, $kodeAlatTesAktif, $soalDummy);
             return redirect()->route('peserta.tes.kerjakan', $sesiId);
         }
 
@@ -897,6 +923,11 @@ class PengerjaanTesController extends Controller
 
         $pesertaSesiTesId = $sesi['peserta_sesi_tes_id'];
         $alatTesByKode = $this->getAlatTesByKode($pesertaSesiTesId);
+
+        // Jangan menutup sesi selama masih ada alat tes yang belum dikerjakan (mis. URL dibuka langsung)
+        if ($this->alatTesBelumSelesai($sesiId, $daftarAlatTes, $soalDummy, $alatTesByKode)) {
+            return redirect()->route('peserta.tes.kerjakan', $sesiId);
+        }
 
         $skorHasil = [];
 
@@ -981,11 +1012,18 @@ class PengerjaanTesController extends Controller
 
         $alatTesModel = \App\Models\AlatTes::find($alatTesId);
         $durasiDetik  = ($alatTesModel?->durasi_total_menit ?? 60) * 60;
-        $detikBerjalan = (int) $pesertaSesi?->waktu_mulai?->diffInSeconds(now());
+        // Waktu Kraepelin dihitung sejak Kraepelin dimulai, bukan sejak awal sesi
+        // (dulu peserta yang mengerjakan IST dulu langsung kehabisan waktu Kraepelin)
+        $mulaiKraepelin = PesertaAlatTes::firstOrCreate(['peserta_sesi_tes_id' => $pesertaSesi->id, 'alat_tes_id' => $alatTesId]);
+        if (!$mulaiKraepelin->waktu_mulai_sesi) {
+            $mulaiKraepelin->update(['waktu_mulai_sesi' => now()]);
+        }
+        $detikBerjalan = (int) $mulaiKraepelin->waktu_mulai_sesi->diffInSeconds(now());
         $sisaDetik = (int) max(0, $durasiDetik - $detikBerjalan);
 
         if ($sisaDetik <= 0) {
-            return redirect()->route('peserta.tes.selesai', $sesiId);
+            $this->tutupAlatTes($sesiId, $kodeGrid, $soalData);
+            return redirect()->route('peserta.tes.kerjakan', $sesiId);
         }
 
         $sudahDikerjakan = \App\Models\GridInputPeserta::where('user_id', Auth::id())
@@ -1002,7 +1040,8 @@ class PengerjaanTesController extends Controller
         );
 
         if (!$kolomAktif) {
-            return redirect()->route('peserta.tes.selesai', $sesiId);
+            // Semua kolom selesai: lanjut ke alat tes berikutnya (kerjakan() ke halaman selesai bila tidak ada)
+            return redirect()->route('peserta.tes.kerjakan', $sesiId);
         }
 
         $adaTimerPerKolom = $alatTesModel?->batas_waktu_per_soal_aktif ?? false;

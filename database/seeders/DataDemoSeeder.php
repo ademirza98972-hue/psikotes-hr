@@ -119,6 +119,7 @@ class DataDemoSeeder extends Seeder
     /**
      * Sesi tes. peserta = [kunci => kemampuan -1..1 atau null (belum mengerjakan)].
      * Kemampuan mengatur seberapa baik jawaban dummy (variasi hasil di laporan).
+     * alat_peserta = alat tes khusus per peserta (subset alat tes sesi); tanpa entri = semua alat tes sesi.
      */
     private function daftarSesi(): array
     {
@@ -136,16 +137,20 @@ class DataDemoSeeder extends Seeder
                 'nama' => 'Rekrutmen Staff Finance & Accounting — ' . $bulan(-20), 'mulai' => $h(-20), 'selesai' => $h(-16), 'status' => 'Selesai',
                 'alat' => ['IST', 'EPPS', 'PAP', 'KRP'], 'departemen' => ['Finance & Accounting'], 'catatan' => false,
                 'peserta' => ['aisyah' => 0.8, 'mahmudah' => 0.3, 'dian' => 0.05, 'rizal' => -0.45, 'annisa' => 0.5],
+                'alat_peserta' => ['annisa' => ['PAP', 'KRP'], 'dian' => ['IST', 'EPPS']],
             ],
             [
                 'nama' => 'Asesmen Promosi Supervisor ' . $h(-13)->year, 'mulai' => $h(-13), 'selesai' => $h(-9), 'status' => 'Selesai',
                 'alat' => ['IST', 'EPPS', 'PAP'], 'departemen' => ['Operasional Tambang', 'Plant & Maintenance', 'Finance & Accounting', 'HSE'], 'catatan' => true,
                 'peserta' => ['agus' => 0.55, 'bambang' => -0.35, 'yudi' => 0.75, 'fitri' => 0.4, 'joko' => 0.0, 'ratna' => 0.6],
+                'alat_peserta' => ['bambang' => ['PAP'], 'joko' => ['IST', 'PAP']],
             ],
             [
                 'nama' => 'Rekrutmen Management Trainee ' . $h(-4)->year, 'mulai' => $h(-4), 'selesai' => $h(6), 'status' => 'Aktif',
                 'alat' => ['IST', 'EPPS', 'PAP', 'KRP'], 'departemen' => ['Human Capital & GA'], 'catatan' => false,
                 'peserta' => ['fadhil' => 0.65, 'nabila' => 0.35, 'galih' => -0.15, 'aulia' => null, 'putri' => null, 'rendy' => null],
+                // Putri hanya PAPI (±30 menit): cocok untuk demo mengerjakan tes langsung
+                'alat_peserta' => ['galih' => ['IST', 'PAP'], 'aulia' => ['IST', 'PAP'], 'putri' => ['PAP']],
             ],
             [
                 'nama' => 'Asesmen Karyawan Baru — ' . $bulan(8), 'mulai' => $h(8), 'selesai' => $h(12), 'status' => 'Draft',
@@ -292,7 +297,8 @@ class DataDemoSeeder extends Seeder
                 'waktu_mulai' => $selesai ? $mulai : null,
                 'created_at' => $s['mulai']->copy()->setTime(7, 0), 'updated_at' => $s['mulai']->copy()->setTime(7, 0),
             ]);
-            DB::table('peserta_alat_tes')->insert($alat->map(fn ($a) => [
+            $alatPeserta = isset($s['alat_peserta'][$kunci]) ? collect($s['alat_peserta'][$kunci])->map(fn ($k) => $alat[$k]) : $alat;
+            DB::table('peserta_alat_tes')->insert($alatPeserta->map(fn ($a) => [
                 'peserta_sesi_tes_id' => $pesertaId, 'alat_tes_id' => $a->id, 'created_at' => $s['mulai']->copy()->setTime(7, 0), 'updated_at' => $s['mulai']->copy()->setTime(7, 0),
             ])->values()->all());
 
@@ -301,7 +307,7 @@ class DataDemoSeeder extends Seeder
             }
 
             $user = User::with('dataKaryawan', 'profilKandidat')->find($userId);
-            foreach ($alat as $a) {
+            foreach ($alatPeserta as $a) {
                 match ($a->kode) {
                     'IST' => $this->jawabIst($userId, $sesiId, $a, $kemampuan, $mulai),
                     'EPPS', 'PAP' => $this->jawabPilihanPaksa($userId, $sesiId, $a, $mulai),
@@ -468,7 +474,7 @@ class DataDemoSeeder extends Seeder
         return match (true) {
             $kemampuan >= 0.4 => ['rekomendasi_hr' => 'disarankan', 'catatan_hr' => 'Hasil tes dan wawancara sejalan. Lanjut ke tahap berikutnya.'],
             $kemampuan >= -0.1 => ['rekomendasi_hr' => 'dipertimbangkan', 'catatan_hr' => 'Perlu pendampingan di awal; bandingkan dengan hasil wawancara user.'],
-            default => ['rekomendasi_hr' => 'tidak_disarankan', 'catatan_hr' => 'Ketelitian dan ketahanan kerja belum sesuai kebutuhan posisi.'],
+            default => ['rekomendasi_hr' => 'tidak_disarankan', 'catatan_hr' => 'Hasil tes belum sesuai kebutuhan posisi; dapat dipertimbangkan untuk posisi lain.'],
         };
     }
 

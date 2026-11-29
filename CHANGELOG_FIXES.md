@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #56 — Peserta multi-alat-tes: jawaban hilang saat waktu habis, IST terlewat setelah Kraepelin, error 405 di subtes terakhir IST
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `app/Http/Controllers/PengerjaanTesController.php`, `tests/Feature/AlurPengerjaanKombinasiTest.php` (baru), `database/seeders/DataDemoSeeder.php` |
+| Masalah | Peserta dalam satu sesi bisa mendapat alat tes berbeda (A saja, A+B, ...). Robot peserta (test HTTP end-to-end) menemukan: (1) waktu total EPPS/PAPI habis → `timeoutSesi` menimpa SEMUA soal dengan jawaban kosong → 10 jawaban terisi jadi 0, skor nol; (2) Kraepelin selesai → langsung `selesai()` menutup sesi → IST sesudahnya 0/176 soal (kombinasi Kraepelin→IST dan 4 alat tes); (3) halaman dibuka ulang setelah waktu satu alat tes habis → seluruh sesi ditutup, alat tes berikutnya tak dikerjakan; (4) `waktu_mulai` peserta hanya terisi saat masuk Kraepelin → peserta yang sedang mengerjakan IST/EPPS/PAPI tidak tercatat "sedang mengerjakan" dan bisa dihapus HR dari sesi di tengah tes; (5) waktu subtes terakhir IST habis → redirect GET ke rute POST `jawab` → error 405; (6) waktu soal terakhir (timer per soal) habis saat reload → kembali ke soal 1. |
+| Akar | Penanda "alat tes selesai" tersebar: sebagian hanya di session, Kraepelin tidak pernah dihitung selesai di `kerjakan()`, dan beberapa jalur waktu habis langsung ke `selesai()` (yang menskor & menutup seluruh sesi) alih-alih ke alat tes berikutnya. Test lama hanya mengecek skor ada — `selesai()` membuat skor meski 0 soal dijawab. |
+| Fix | `alatTesBelumSelesai()` (satu sumber: jumlah jawaban / kolom Kraepelin / penanda session) dipakai `kerjakan()` dan `selesai()` (selesai menolak menutup sesi bila masih ada alat tes). `tutupAlatTes()`: hanya soal yang belum dijawab dicatat kosong, jawaban yang ada tidak diubah, lalu lanjut alat tes berikutnya — dipakai di timeout browser, waktu total habis saat reload, soal terakhir, subtes terakhir IST, waktu Kraepelin habis. `waktu_mulai` peserta diisi saat alat tes pertama apa pun dimulai; karena itu timer Kraepelin dipisah ke `peserta_alat_tes.waktu_mulai_sesi` (dihitung sejak Kraepelin dimulai, alat tes tetap berurutan). Semua kolom selesai → kembali ke `kerjakan()`. Data demo: peserta dalam satu sesi kini punya kombinasi alat tes berbeda (mis. Putri hanya PAPI, Bambang hanya PAPI, Dian IST+EPPS). |
+| Verifikasi | Robot peserta mengerjakan lewat HTTP: PAPI saja, Kraepelin saja, EPPS saja, IST saja, Kraepelin→PAPI, Kraepelin→IST, IST→Kraepelin, EPPS→PAPI, 4 alat tes — semua alat tes yang ditugaskan dikerjakan penuh (jumlah jawaban = jumlah soal, 50 kolom), alat tes lain tanpa skor. Skenario waktu: 10 jawaban EPPS tetap utuh setelah timeout lalu lanjut Kraepelin; PAPI habis saat reload → Kraepelin tetap dikerjakan; Kraepelin setelah 80 menit IST masih punya sisa waktu; ME habis → tanpa 405, lanjut PAPI. Sebelum fix 7/13 gagal, sesudah 13/13. Koreksi: skenario "Kraepelin setelah IST" awalnya gagal karena test mengisi `waktu_mulai` manual; di kode lama timer Kraepelin sudah benar — test kini menjaga agar perubahan `waktu_mulai` tidak memotong waktu Kraepelin. Suite **104/104**. |
+| Pelajaran | Uji alur dengan robot end-to-end dan cek "benar-benar dikerjakan" (jumlah jawaban), bukan sekadar skor ada. Waktu habis = tutup alat tes itu saja, jangan pernah menimpa jawaban. Jangan memanggil `only()` pada koleksi Eloquent untuk kunci non-ID (menyaring berdasarkan primary key). |
+| Log Keyword | waktu habis, timeoutSesi, jawaban hilang, skor nol, Kraepelin lalu IST, 405 jawab, subtes ME, multi alat tes, peserta_alat_tes, tutupAlatTes, alatTesBelumSelesai, robot peserta |
+| Deploy | `php artisan db:seed --class=DataDemoSeeder` untuk data demo baru (sudah dijalankan di lokal). |
+
+---
+
 ### Fix #55 — Test meninggalkan "TEST_TRASH_DEPT" di Data Terhapus; chip alat tes memakai kode internal PAP/KRP
 
 | Field | Detail |

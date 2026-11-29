@@ -57,7 +57,8 @@ Semua akun demo memakai password `password`.
 | Super Admin | `superadmin@psikotes-hr.test` |
 | Admin HR | `rahmawati@jhonlin.test` |
 | HR Viewer | `herlina@jhonlin.test` |
-| Kandidat (sesi aktif) | `aulia.rahman@mail.test` |
+| Kandidat (sesi aktif, IST + PAPI) | `aulia.rahman@mail.test` |
+| Kandidat (sesi aktif, PAPI saja ±30 menit) | `putri.lestari@mail.test` |
 | Karyawan | ID karyawan, mis. `JG080100` |
 
 ## Pengujian

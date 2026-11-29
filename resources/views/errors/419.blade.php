@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('kode', '419')
+@section('judul', 'Sesi halaman sudah berakhir')
+@section('pesan', 'Halaman terlalu lama dibiarkan terbuka sehingga keamanannya kedaluwarsa. Muat ulang halaman, lalu ulangi langkah Anda.')
+@section('tujuan', url()->previous())@section('label_tujuan', 'Muat ulang halaman')

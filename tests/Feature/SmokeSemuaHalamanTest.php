@@ -82,7 +82,8 @@ class SmokeSemuaHalamanTest extends TestCase
             }
         }
         $this->actingAs($belum->user)->get("/peserta/tes/{$belum->sesi_tes_id}/instruksi")->assertOk();
-        // Peserta tidak boleh membuka panel admin
-        $this->get('/admin/dashboard')->assertStatus(403);
+        // Peserta tidak boleh membuka panel admin; halaman error berbahasa Indonesia
+        $this->get('/admin/dashboard')->assertStatus(403)->assertSee('Akses ditolak');
+        $this->get('/halaman-tidak-ada')->assertNotFound()->assertSee('Halaman tidak ditemukan');
     }
 }

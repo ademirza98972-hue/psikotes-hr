@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #58 — Halaman error bawaan Laravel berbahasa Inggris (mis. "419 Page Expired" saat login dibiarkan terbuka)
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `resources/views/errors/{layout,403,404,419,429,500,503}.blade.php` (baru), `resources/views/admin/bank-soal/form.blade.php`, `resources/views/admin/akun-karyawan/index.blade.php`, `tests/Feature/SmokeSemuaHalamanTest.php` |
+| Masalah | Tidak ada view error sendiri: peserta/HR melihat halaman polos Laravel "419 Page Expired", "404 Not Found", "403 Forbidden". 419 muncul bila halaman login/form dibiarkan terbuka > 2 jam (SESSION_LIFETIME=120) lalu dikirim. Teks bantuan form edit soal "PNG/JPG" padahal gambar soal WebP dan validasi `image` menerimanya; contoh ID karyawan "KRY-001" tidak sesuai format data (JG…). |
+| Akar | `resources/views/errors` belum pernah dibuat. |
+| Fix | Layout error dengan gaya inline (tetap tampil walau aset build/DB bermasalah), logo, kode, judul & pesan berbahasa Indonesia, tombol Kembali + tujuan. 419: tombol "Muat ulang halaman" ke `url()->previous()` (bukan URL POST saat ini, yang akan 405). Teks bantuan soal "JPG, PNG, atau WebP"; contoh ID "JG190102". |
+| Verifikasi | 419 dipicu sungguhan (POST /login tanpa token), 404 dan 403 lewat request asli, screenshot dicek. Cek visual dialog Tambah Karyawan, Impor Excel, Tambah Penjadwalan, Tambah Kandidat, form edit soal FA, PDF laporan (8 halaman), tampilan HP (laporan, soal, Kraepelin). Smoke test menambah cek teks 403 & 404. Suite **104/104**. |
+| Pelajaran | Halaman error ikut dicek sebelum demo; tujuan tombol di halaman 419 jangan URL POST. |
+| Log Keyword | 419 Page Expired, halaman error, 404, 403, errors/layout, sesi halaman berakhir, KRY-001, PNG/JPG WebP |
+| Deploy | Tidak ada langkah tambahan. |
+
+---
+
 ### Fix #57 — Halaman tes: kode PAP/KRP tampil ke peserta, sisa huruf PDF di gambar opsi FA, catatan profil Super Admin keliru
 
 | Field | Detail |

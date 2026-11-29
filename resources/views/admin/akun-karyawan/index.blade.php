@@ -259,7 +259,7 @@
                     <x-ui.input id="f-nama" name="nama_karyawan" required maxlength="255" x-model="form.nama" autocomplete="off" />
                 </x-ui.field>
                 <x-ui.field label="ID Karyawan" for="f-id" error="id_karyawan" description="Dipakai untuk login dan password awal.">
-                    <x-ui.input id="f-id" name="id_karyawan" required maxlength="30" x-model="form.id_karyawan" placeholder="Contoh: KRY-001" class="font-mono" />
+                    <x-ui.input id="f-id" name="id_karyawan" required maxlength="30" x-model="form.id_karyawan" placeholder="Contoh: JG190102" class="font-mono" />
                 </x-ui.field>
                 <x-ui.field label="NIK" for="f-nik" error="nik_karyawan">
                     <x-ui.input id="f-nik" name="nik_karyawan" required maxlength="30" x-model="form.nik" inputmode="numeric" class="font-mono" />

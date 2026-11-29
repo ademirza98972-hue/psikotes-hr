@@ -108,7 +108,7 @@
                             <x-ui.textarea id="f-teks" name="teks_soal" rows="3" ::required="pilihan" placeholder="Tulis pertanyaan, atau pasangan kata untuk soal isian">{{ old('teks_soal', $soal->teks_soal) }}</x-ui.textarea>
                         </x-ui.field>
                         @if ($mixed)
-                            <x-ui.field x-show="tipe === 'pilihan_gambar'" label="Gambar soal" for="f-gambar" error="gambar_soal" description="PNG/JPG, maksimal 2 MB. Kosongkan untuk mempertahankan gambar lama." class="sm:col-span-2">
+                            <x-ui.field x-show="tipe === 'pilihan_gambar'" label="Gambar soal" for="f-gambar" error="gambar_soal" description="JPG, PNG, atau WebP, maksimal 2 MB. Kosongkan untuk mempertahankan gambar lama." class="sm:col-span-2">
                                 <div class="flex flex-wrap items-center gap-3">
                                     @if ($soal->gambar_soal)
                                         <img src="{{ asset('storage/' . $soal->gambar_soal) }}" alt="Gambar soal saat ini" class="h-20 rounded-lg border border-border object-contain">

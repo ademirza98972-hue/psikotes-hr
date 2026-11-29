@@ -87,7 +87,9 @@
             <div class="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6 [&:not(:nth-child(2))]:border-t border-border">
                 <div class="min-w-0 space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
-                        <x-ui.badge variant="outline" class="font-mono">{{ $alat->kode_alat_tes }}</x-ui.badge>
+                        @if (label_alat_tes($alat->kode_alat_tes) !== $alat->nama_alat_tes)
+                            <x-ui.badge variant="outline">{{ label_alat_tes($alat->kode_alat_tes) }}</x-ui.badge>
+                        @endif
                         <p class="text-sm font-semibold">{{ $alat->nama_alat_tes }}</p>
                     </div>
                     @if ($alat->deskripsi)

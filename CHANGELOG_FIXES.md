@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #62 — Panduan Tes peserta masih menampilkan kode "KRP"/"PAP"
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `resources/views/peserta/panduan.blade.php` |
+| Masalah | Daftar "Jenis Tes" di halaman Panduan Tes peserta memakai chip kode mentah (KRP di samping "Kraepelin"). Terlewat di Fix #55/#57. |
+| Akar | Chip menampilkan `kode_alat_tes` langsung. |
+| Fix | Chip memakai `label_alat_tes()` dan disembunyikan bila sama dengan nama tes. |
+| Verifikasi | Cek visual putaran akhir (15 halaman: HR Viewer & Admin HR melihat laporan, dashboard Admin HR, dialog Tambah Admin/Ubah Peran/Ubah Sesi/Tambah Alat Tes/Departemen/Posisi, profil karyawan & kandidat, lupa password portal admin, Panduan Tes). Tidak ada chip kode mentah tersisa di view peserta (grep). Suite **106/106**. |
+| Pelajaran | Saat mengganti tampilan sebuah data, grep semua view yang menampilkannya sekaligus. |
+| Log Keyword | chip KRP, panduan tes peserta, label_alat_tes |
+| Deploy | `npm run build`. |
+
+---
+
 ### Fix #61 — HR Viewer bisa mengubah kesimpulan & rekomendasi; izin "Review hasil tes" berlabel "Belum dipakai"
 
 | Field | Detail |

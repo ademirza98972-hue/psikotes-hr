@@ -47,7 +47,7 @@
         'background:#00843D','color:white',
         'display:none','flex-direction:column',
         'align-items:center','justify-content:center',
-        'font-family:Work Sans,system-ui,sans-serif',
+        'font-family:Inter,system-ui,sans-serif',
         'text-align:center','padding:20px',
     ].join(';');
     overlay.innerHTML =

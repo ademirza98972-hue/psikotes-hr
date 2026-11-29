@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #50 — Soal IST FA & WU hanya placeholder tanpa gambar (40 soal tidak bisa dikerjakan)
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `database/seeders/IstGambarSeeder.php` + `database/seeders/data/ist-gambar/*.png` (55 gambar), `database/migrations/2026_11_29_000005_gambar_soal_ist_fa_wu.php`, `database/seeders/DatabaseSeeder.php`, `public/images/ist/contoh-{fa,wu}.png`, `resources/views/peserta/pengerjaan-soal.blade.php`, `resources/views/peserta/panduan-ist-subtes.blade.php`, `resources/views/peserta/_monitor_tes.blade.php`, `tests/Feature/SkoringPatokanTest.php` |
+| Masalah | Soal IST 117–156 (FA & WU, tipe `pilihan_gambar`) berisi teks "Soal FA nomor 117" dengan 5 opsi kosong dan tanpa gambar, sehingga peserta melihat "Gambar soal belum tersedia" dan menjawab asal. Panduan FA/WU tanpa contoh. Halaman soal bergambar tidak menampilkan teks pertanyaan. |
+| Akar | `ISTSeeder` hanya membuat kerangka soal bergambar; gambarnya tidak pernah diambil dari "Alat Tes IST.pdf". |
+| Fix | Gambar dipotong otomatis dari PDF (300 dpi, deteksi bingkai/komponen): 20 kotak soal FA (nomor cetak di pojok dihapus karena urutan soal diacak), 20 kubus WU (nomor di bawah kubus tidak ikut), opsi a–e FA dua set (117–128, 129–136) dan kubus a–e WU. Seeder menyalin ke disk public `ist/soal` & `ist/opsi` dan mengisi `gambar_soal`, `gambar_opsi`, teks pertanyaan; kunci jawaban tidak diubah. Panduan FA/WU diberi gambar contoh dari halaman petunjuk PDF + penjelasan jawaban. Opsi gambar diperbesar (h-24/28), teks pertanyaan tampil. Font lapisan layar penuh Work Sans → Inter. |
+| Verifikasi | 40 soal & 200 opsi bergambar, semua file ada di storage. Lembar kontak 55 potongan dicek visual satu per satu. Screenshot halaman soal FA (soal 132 memakai set opsi 2) & WU, serta panduan FA. Teks soal IST/EPPS/PAPI dibandingkan otomatis dengan PDF: sisa beda hanya pecahan/simbol ½ ¼ ¾ yang tak terbaca mesin, kalimat EPPS netral "lawan jenis" (PDF versi pria/wanita), PAPI 57 "hal-hal baru". Suite **86/86**. |
+| Pelajaran | Soal Kraepelin di aplikasi berupa angka acak (0–9, 27 per lajur, sekali saat seeding, sama untuk semua peserta), berbeda dari lembar resmi (1–9, 28 per lajur). **Ini keputusan user, jangan diganti.** Lembar resmi sempat di-OCR (1.400/1.400 cocok) lalu dibatalkan. |
+| Log Keyword | IST FA WU, pilihan_gambar, gambar_soal, gambar_opsi, IstGambarSeeder, Alat Tes IST.pdf, potong gambar, contoh panduan, Kraepelin acak |
+| Deploy | Sudah dijalankan di lokal (`migrate`). Bila dipasang di komputer lain: `php artisan migrate` dan `php artisan storage:link`. |
+
+---
+
 ### Fix #49 — Sisa halaman bergaya lama & istilah teknis di portal peserta (audit visual semua halaman)
 
 | Field | Detail |

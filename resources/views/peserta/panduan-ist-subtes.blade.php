@@ -127,14 +127,30 @@ $panduan = [
         'icon'    => 'shapes',
         'instruksi' => 'Setiap soal menampilkan beberapa <strong>potongan bentuk</strong>. Dari 5 pilihan, temukan bentuk utuh yang bisa dibentuk dengan menyusun semua potongan itu — tanpa sisa dan tanpa ruang kosong.',
         'catatan' => 'Potongan boleh diputar, tapi tidak boleh dibalik (mirror). Bayangkan potongan disusun dalam pikiran.',
-        'contoh'  => [],
+        'contoh'  => [
+            [
+                'soal'    => null,
+                'gambar'  => [['images/ist/contoh-fa.webp', 'Atas: bentuk pilihan a–e. Bawah: empat contoh soal berupa potongan bentuk.']],
+                'pilihan' => [],
+                'kunci'   => null,
+                'alasan'  => 'Bila disusun, potongan contoh pertama membentuk <strong>a</strong> (lingkaran). Contoh kedua membentuk <strong>e</strong>, contoh ketiga <strong>b</strong>, dan contoh keempat <strong>d</strong>.',
+            ],
+        ],
     ],
     'WU' => [
         'judul'   => 'WU — Soal Kubus',
         'icon'    => 'view_in_ar',
         'instruksi' => 'Diberikan 5 kubus (a–e) dengan tanda berbeda di setiap sisi. Setiap soal menampilkan <strong>salah satu kubus</strong> dalam posisi berbeda. Tentukan kubus mana yang dimaksud.',
         'catatan' => 'Kubus bisa diputar atau digulingkan ke segala arah — perhatikan kombinasi tanda yang terlihat pada 3 sisi yang tampak.',
-        'contoh'  => [],
+        'contoh'  => [
+            [
+                'soal'    => null,
+                'gambar'  => [['images/ist/contoh-wu.webp', 'Atas: lima kubus pilihan a–e. Bawah: lima contoh soal, kubus dalam kedudukan berbeda.']],
+                'pilihan' => [],
+                'kunci'   => null,
+                'alasan'  => 'Contoh pertama adalah kubus <strong>a</strong> yang digulingkan ke kiri lalu diputar ke kiri. Contoh kedua kubus <strong>e</strong>, ketiga kubus <strong>b</strong>, keempat kubus <strong>c</strong>, dan kelima kubus <strong>d</strong>.',
+            ],
+        ],
     ],
 ];
 
@@ -226,6 +242,12 @@ $aturan = [
                         @if ($contoh['soal'])
                             <p class="text-base font-medium {{ $kodeSubtes === 'ZR' ? 'font-mono tracking-widest' : '' }}">{{ $contoh['soal'] }}</p>
                         @endif
+                        @foreach ($contoh['gambar'] ?? [] as [$src, $keterangan])
+                            <figure class="space-y-1">
+                                <img src="{{ asset($src) }}" alt="{{ $keterangan }}" class="w-full rounded-lg border border-border bg-white object-contain p-2">
+                                <figcaption class="text-xs text-muted-foreground">{{ $keterangan }}</figcaption>
+                            </figure>
+                        @endforeach
                         @if (count($contoh['pilihan']))
                             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 @foreach ($contoh['pilihan'] as $j => $pil)

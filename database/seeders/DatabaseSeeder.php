@@ -33,6 +33,7 @@ class DatabaseSeeder extends Seeder
             KraepelinNormaSeeder::class,
             ISTSeeder::class,
             IstNormaUsiaMudaSeeder::class,
+            IstGambarSeeder::class,
         ]);
     }
 }

@@ -170,4 +170,18 @@ class SkoringPatokanTest extends TestCase
         $this->assertSame(84.0, $peta['USIA_19_20|IQ|1|54']);  // Gesamt AI100
         $this->assertSame(60.0, $peta['USIA_19_20|IQ|2|73']);  // kolom IQ AP119
     }
+
+    /** Gambar soal IST FA/WU dari Alat Tes IST.pdf lengkap untuk setiap soal & opsi. */
+    public function test_gambar_ist_fa_wu_lengkap(): void
+    {
+        $dir = database_path('seeders/data/ist-gambar');
+        foreach (range(117, 156) as $n) {
+            $this->assertFileExists($dir . '/' . ($n <= 136 ? 'fa-' : 'wu-') . $n . '.webp');
+        }
+        foreach (['fa-opsi1-', 'fa-opsi2-', 'wu-opsi-'] as $set) {
+            foreach (str_split('abcde') as $h) {
+                $this->assertFileExists("{$dir}/{$set}{$h}.webp");
+            }
+        }
+    }
 }

@@ -246,15 +246,15 @@
                                 Gambar soal belum tersedia
                             </div>
                         @endif
-                        <p class="mb-3 text-sm font-medium">Pilih salah satu:</p>
+                        <p class="mb-3 text-base font-medium leading-relaxed">{{ $soal_data['teks_soal'] ?: 'Pilih salah satu:' }}</p>
                         <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
                             @foreach($soal_data['opsi'] as $opsi)
                                 <label class="group flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-border p-2 transition-colors hover:border-primary/40 has-checked:border-primary has-checked:bg-primary/10 has-checked:shadow-sm has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
                                     <input type="radio" name="opsi_id" value="{{ $opsi['id'] }}" @checked($saved_answer == $opsi['id']) class="sr-only">
                                     @if(!empty($opsi['gambar']))
-                                        <img src="{{ asset('storage/' . $opsi['gambar']) }}" alt="Opsi {{ strtoupper(chr(96 + $opsi['urutan'])) }}" class="h-16 w-full rounded object-contain">
+                                        <img src="{{ asset('storage/' . $opsi['gambar']) }}" alt="Opsi {{ strtoupper(chr(96 + $opsi['urutan'])) }}" class="h-24 w-full rounded object-contain sm:h-28">
                                     @else
-                                        <div class="flex h-16 w-full items-center justify-center text-xs text-muted-foreground">—</div>
+                                        <div class="flex h-24 w-full items-center justify-center text-xs text-muted-foreground sm:h-28">—</div>
                                     @endif
                                     <span class="text-xs font-bold text-muted-foreground group-has-checked:text-primary">{{ strtoupper(chr(96 + $opsi['urutan'])) }}</span>
                                 </label>

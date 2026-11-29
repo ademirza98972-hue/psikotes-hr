@@ -148,6 +148,8 @@ Route::middleware('auth')->group(function () {
             ->whereNumber('id')->name('norma');
         Route::post('/{id}/norma', [AlatTesController::class, 'uploadNorma'])
             ->whereNumber('id')->name('uploadNorma');
+        Route::get('/{id}/norma/unduh', [AlatTesController::class, 'unduhNorma'])
+            ->whereNumber('id')->name('unduhNorma');
         Route::get('/{id}/dimensi', [AlatTesController::class, 'dimensi'])
             ->whereNumber('id')->name('dimensi');
         Route::post('/{id}/dimensi', [AlatTesController::class, 'simpanDimensi'])

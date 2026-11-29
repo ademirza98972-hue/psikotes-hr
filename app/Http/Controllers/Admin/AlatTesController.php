@@ -156,13 +156,39 @@ class AlatTesController extends Controller
         ));
     }
 
+    /** Norma yang sedang dipakai, dalam format yang sama dengan import (cadangan / bahan revisi psikolog). */
+    public function unduhNorma(int $id): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $alatTes = AlatTes::findOrFail($id);
+        $kode = DimensiAlatTes::where('alat_tes_id', $id)->pluck('kode_dimensi', 'id');
+
+        return response()->streamDownload(function () use ($id, $kode) {
+            $f = fopen('php://output', 'w');
+            fwrite($f, "sep=,\n"); // agar Excel setelan Indonesia tetap memisah kolom dengan koma
+            fputcsv($f, ['dimensi_kode', 'kelompok_segmen', 'tahap', 'skor_mentah_min', 'skor_mentah_max', 'skor_hasil']);
+            NormaKonversi::where('alat_tes_id', $id)
+                ->orderBy('dimensi_id')->orderBy('tahap')->orderBy('kelompok_segmen')->orderBy('skor_mentah_min')
+                ->each(fn ($n) => fputcsv($f, [$kode[$n->dimensi_id] ?? '', $n->kelompok_segmen, $n->tahap,
+                    (float) $n->skor_mentah_min, (float) $n->skor_mentah_max, (float) $n->skor_hasil]));
+            fclose($f);
+        }, 'norma-' . strtolower($alatTes->kode) . '-' . now()->format('Y-m-d') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     public function uploadNorma(UploadNormaAlatTesRequest $request, int $id): RedirectResponse
     {
         $alatTes = AlatTes::findOrFail($id);
 
+        // File dari Excel: boleh ada BOM, baris "sep=", pemisah ";" dan desimal koma (setelan Indonesia)
         $file = $request->file('file_csv');
-        $baris = array_map('str_getcsv', file($file->getRealPath()));
-        $header = array_map('trim', array_shift($baris));
+        $teks = file($file->getRealPath(), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        $teks[0] = preg_replace('/^\xEF\xBB\xBF/', '', $teks[0] ?? '');
+        if (str_starts_with(strtolower($teks[0]), 'sep=')) {
+            array_shift($teks);
+        }
+        $pemisah = str_contains($teks[0] ?? '', ';') && ! str_contains($teks[0] ?? '', ',') ? ';' : ',';
+        $baris = array_map(fn ($b) => str_getcsv($b, $pemisah), $teks);
+        $header = array_map(fn ($h) => strtolower(trim($h)), array_shift($baris) ?? []);
+        $angka = fn ($v) => (float) str_replace(',', '.', trim((string) $v));
 
         $headerWajib = ['dimensi_kode','kelompok_segmen','tahap',
                         'skor_mentah_min','skor_mentah_max','skor_hasil'];
@@ -193,9 +219,9 @@ class AlatTesController extends Controller
                 'dimensi_id'      => $dimensiId,
                 'kelompok_segmen' => trim($row['kelompok_segmen']),
                 'tahap'           => (int) $row['tahap'],
-                'skor_mentah_min' => (float) $row['skor_mentah_min'],
-                'skor_mentah_max' => (float) $row['skor_mentah_max'],
-                'skor_hasil'      => (float) $row['skor_hasil'],
+                'skor_mentah_min' => $angka($row['skor_mentah_min']),
+                'skor_mentah_max' => $angka($row['skor_mentah_max']),
+                'skor_hasil'      => $angka($row['skor_hasil']),
                 'created_at'      => now(),
                 'updated_at'      => now(),
             ];

@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #60 — Norma: tidak ada cara mengunduh norma yang dipakai; CSV hasil simpan Excel Indonesia ditolak saat import
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `app/Http/Controllers/Admin/AlatTesController.php` (`unduhNorma`, `uploadNorma`), `routes/web.php`, `resources/views/admin/alat-tes/norma.blade.php`, `tests/Feature/NormaUnduhImportTest.php` (baru) |
+| Masalah | Norma hanya bisa diisi lewat import CSV, tanpa cara mengambil norma yang sedang dipakai sebagai cadangan/bahan revisi psikolog. Halaman tidak menjelaskan bahwa norma adalah tabel baku buku manual (user mengira harus bisa diisi manual). File CSV yang disimpan Excel setelan Indonesia (BOM, pemisah `;`, desimal koma) ditolak: "Header CSV kurang". |
+| Akar | Belum ada ekspor; parser import memakai `str_getcsv` default (koma) dan header tanpa membuang BOM. |
+| Fix | Keputusan bersama user: norma tidak diisi manual per angka (standar psikologi: tabel baku manual tes, diganti hanya atas persetujuan psikolog). Ditambah tombol "Unduh CSV" (format sama dengan import, baris `sep=,` agar Excel Indonesia memisah kolom) dan catatan "Norma berasal dari buku manual tes dan hanya diganti atas persetujuan psikolog." Import kini membuang BOM & baris `sep=`, mendeteksi pemisah `;`, dan menerima desimal koma. `sumber_dimensi_id` tidak diekspor (tidak dipakai, 0 baris berisi). |
+| Verifikasi | Test: unduh norma Kraepelin (120 baris) → import ulang "ganti semua" → isi identik; versi Excel (BOM + `;` + desimal koma) → identik. Screenshot halaman norma. Suite **105/105**. |
+| Pelajaran | Fitur import yang dipakai lewat Excel harus diuji dengan format simpan Excel setelan lokal, bukan hanya CSV koma. |
+| Log Keyword | norma manual, unduh norma, export CSV norma, import norma Excel, titik koma, BOM, sep=, buku manual psikolog |
+| Deploy | Tidak ada langkah tambahan. |
+
+---
+
 ### Fix #59 — PDF laporan berantakan: tabel menyempit, konten menempel tepi kertas, halaman kosong
 
 | Field | Detail |

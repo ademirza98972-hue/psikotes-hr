@@ -136,6 +136,20 @@
         </x-ui.card>
     @endif
 
+    {{-- Norma = tabel baku buku manual; tidak diubah per angka di sini --}}
+    <div class="flex flex-col gap-3 rounded-xl border border-border bg-card px-5 py-4 shadow-sm sm:flex-row sm:items-center">
+        <span class="material-symbols-outlined text-[22px] text-muted-foreground">verified</span>
+        <p class="min-w-0 flex-1 text-sm text-muted-foreground">
+            <span class="font-medium text-foreground">Norma berasal dari buku manual tes</span> dan hanya diganti atas persetujuan psikolog.
+            Unduh norma yang dipakai sekarang sebagai cadangan sebelum menggantinya; file yang sama bisa diperiksa di Excel lalu diimport ulang.
+        </p>
+        @if ($jumlahNorma > 0)
+            <x-ui.button variant="outline" :href="route('admin.alat-tes.unduhNorma', $alatTes->id)" class="shrink-0">
+                <span class="material-symbols-outlined">download</span>Unduh CSV
+            </x-ui.button>
+        @endif
+    </div>
+
     {{-- IMPORT CSV (sekunder, dilipat) --}}
     <details class="group rounded-xl border border-border bg-card shadow-sm" @error('file_csv') open @enderror>
         <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">

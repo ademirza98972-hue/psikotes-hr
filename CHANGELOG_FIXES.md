@@ -4,6 +4,86 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #48 — Soal ME 172–176: opsi kata ("bunga") tampil huruf kecil tanpa kelompok; test ME gagal acak ±1 dari 3 kali
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `resources/views/peserta/pengerjaan-soal.blade.php` |
+| Masalah | `PengerjaanSoalTampilanTest::test_subtes_me_ada_panduan_dan_opsi_berlabel_kelompok` gagal acak (2/6 dan 1/3 kali). Peserta yang mendapat soal ME 172–176 melihat opsi "bunga / perkakas / …" huruf kecil, tidak seperti soal ME lain ("A · Bunga"). |
+| Akar | Opsi soal ME 157–171 di bank berupa huruf kelompok (D/A/C/E), sedangkan 172–176 berupa nama kelompok. View Fix #42 hanya memetakan huruf. Urutan soal ME diacak, jadi test hanya gagal bila yang terambil soal 172–176. |
+| Fix | View juga mengenali opsi berupa nama kelompok (dicari balik di `HAFALAN_ME`) sehingga tampil "A · Bunga" dengan pintasan huruf yang benar. Skoring tidak berubah (tetap memakai urutan opsi). |
+| Verifikasi | Test ME 6/6 lolos berturut-turut (sebelumnya gagal 2/6). Suite 85/85. |
+| Pelajaran | Test yang "flaky" dengan data acak biasanya menandai variasi data nyata. Cari variasinya di DB sebelum menganggapnya flaky. |
+| Log Keyword | ME, HAFALAN_ME, opsi kelompok, flaky, data-pintasan |
+| Deploy | Tanpa migrasi. |
+
+---
+
+### Fix #46 — Laporan hasil tes memuat istilah internal (nama file patokan, norma, rumus, subtes, RW/SW, peringatan admin)
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `resources/views/admin/hasil-tes/partials/{ist,epps,kraepelin,papi}.blade.php`, `resources/views/admin/hasil-tes/detail.blade.php`, `app/Http/Controllers/Admin/HasilTesController.php` (ringkasan IST), `tests/Feature/LaporanTanpaIstilahInternalTest.php` (baru) |
+| Masalah | Laporan detail/cetak/PDF (dibaca HR/manajemen) memuat catatan teknis: "Rumus dan kategori sesuai Kraepelin.xls (N = 50 kolom)", "Norma pendidikan: SMA pria", "norma usia 19–20 tahun", "GE: skor mentah 0–32", "regresi linier y = a + bx", "Interpretasi mengikuti kolom Analisis Papi Kostick.xls", judul "Skor Subtes", kolom RW/SW, kode & nama Jerman subtes IST (SE · Satzergänzung), dan peringatan pendidikan kosong. Sebagian ditambahkan sendiri di Fix #43–#45. |
+| Akar | Catatan metodologi untuk verifikasi ditulis di partial laporan bersama, yang dipakai juga untuk cetak/PDF. |
+| Fix | Catatan internal dihapus dari partial. IST: "Aspek Kemampuan", kolom Aspek/Yang Diukur/Benar/Skor, nama Indonesia saja ("Melengkapi Kalimat"), label grafik Kalimat/Kata/…/Ingatan, ringkasan tanpa kode. Kelompok norma tetap di judul kartu **layar detail admin**. Peringatan pendidikan kosong pindah ke alert layar detail (tidak tercetak). Teks interpretasi PAPI tetap versi Papi Kostick.xls (keputusan user), dicek 200/200 sama persis dengan Excel. |
+| Verifikasi | Test baru: teks laporan cetak 4 peserta (Kraepelin 69/7, IST 1/11, EPPS 2/8, Kraepelin tanpa pendidikan 11/31) tidak memuat `.xls`, Patokan, Norma pendidikan, norma usia, kelompok norma, Subtes, regresi, Rumus, RW, "SW ", Sofware, Satzerg. PDF 200. Layar detail tetap menampilkan "norma usia 19–20" dan alert "Perlu dilengkapi". Suite **84/84**. |
+| Pelajaran | Laporan hasil tes untuk pembaca non-psikolog: jangan tulis nama file patokan, norma/kelompok norma, rumus, istilah "subtes", RW/SW, atau catatan untuk admin. Info itu hanya di layar admin, di luar partial laporan. |
+| Log Keyword | laporan internal, istilah teknis, partial hasil-tes, cetak PDF, subtes, norma, catatan_norma, LaporanTanpaIstilahInternalTest |
+| Deploy | Tanpa migrasi. |
+
+---
+
+### Fix #45 — IST: peserta usia ≤ 20 memakai norma 21–25, kategori subtes "Sedang" dan "Cukup" digabung, Dominasi tidak ada
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `database/seeders/data/norma_ist_usia_muda.csv` + `database/seeders/IstNormaUsiaMudaSeeder.php` (baru), `database/migrations/2026_11_29_000003_norma_ist_usia_muda.php`, `database/seeders/DatabaseSeeder.php`, `app/Services/ScoringEngineService.php` (`kelompokSegmen` IST, `scoreIST` GE mentah + tahap 2 per kelompok), `app/helpers.php` (`kategori_subtes_ist` 6 tingkat, `label_kategori_subtes_ist`, `dominasi_ist`, `nama_kelompok_norma` usia tunggal), `resources/views/admin/hasil-tes/partials/ist.blade.php`, `app/Http/Controllers/Admin/HasilTesController.php` (ringkasan), `tests/Feature/SkoringPatokanTest.php` |
+| Masalah | (1) Sofware IST.xlsx baru mulai 21 tahun, sehingga peserta ≤ 20 (lulusan SMA/SMK) dinormakan dengan 21–25. Contoh peserta 11 sesi 1 (19–20 th): IQ **67 → 64**, SE 71 → 70, WA 74 → 70, FA 79 → 82, WU 77 → 80, ME 84 → 81. (2) Kategori subtes 5 tingkat (SW 95–104 = "Sedang"), padahal IST_Norma_Usia.xls W27 punya 6: ≤99 Sedang, ≤104 Cukup. (3) Dominasi Eksak/Non Eksak (W38) tidak dihitung. |
+| Akar | Fix #17 memilih Sofware IST.xlsx sebagai sumber utama, dan kelompok <21 dipetakan ke 21–25 ("ponytail"). IST_Norma_Usia.xls punya norma 13, 14, 15, 16, 17, 18, ≤20 tahun dengan metode berbeda: GE dinormakan dari skor mentah 0–32 (bukan konversi 0–20), jumlah RW → SW lewat tabel "Gesamt", SW → IQ lewat kolom IQ sendiri (beda dari "Norma IQ" Sofware IST di 34 baris, pembulatan .5). |
+| Fix | 3.535 baris norma usia ≤ 20 diekstrak dari IST_Norma_Usia.xls ke CSV, dimuat sebagai kelompok `USIA_13_13`…`USIA_18_18`, `USIA_19_20`: tahap 1 subtes & Gesamt, tahap 2 SW → IQ. `scoreIST`: untuk kelompok ini GE = skor mentah, tahap 2 dicari di kelompoknya dulu lalu `default`. Usia ≥ 21 tidak berubah (Sofware IST). Kategori subtes 6 tingkat (kode S = Sedang, C = Cukup). Dominasi = (SW GE + SW RA) vs (SW AN + SW ZR), selisih ≤ 10 Seimbang, ditampilkan di tabel IST & ringkasan. Laporan menyebut norma usia dan cara hitung GE yang dipakai. |
+| Verifikasi | CSV: 7 kelompok, monoton naik (0 pelanggaran), sel acak cocok dengan Excel (CJ6 = 68, CM27 = 108, CC38 = 128, Gesamt AI100 = 84, IQ AP119 = 60). `migrate` OK, `hitung-ulang` 31 hasil, 0 gagal. Peserta 11/1 dihitung ulang dengan reimplementasi VLOOKUP Excel di Python: **10/10 cocok** (9 SW + IQ 64). Peserta ≥ 21 (7/1, 18/16) tidak berubah. Laporan detail/print/pdf & halaman norma render. Suite **83/83**. |
+| Pelajaran | Variabel di partial laporan (`$_sw`, sebelumnya `$rentang` di Fix #43) bentrok dengan variabel loop yang sudah ada dan baru ketahuan lewat test render → grep nama variabel di file sebelum menambah closure. GE raw 0 → 1 di jalur ≥ 21 **bukan bug**: tabel "NILAI KONVERSI GE" Sofware IST memetakan "< 1" → 1. |
+| Log Keyword | IST usia muda, USIA_19_20, IST_Norma_Usia, Gesamt, GE mentah, convertGeRawToEquivalent, kategori_subtes_ist Sedang Cukup, dominasi_ist, Eksak Non Eksak |
+| Deploy | `php artisan migrate` lalu `php artisan psikotes:hitung-ulang`. |
+
+---
+
+### Fix #44 — EPPS: peserta usia ≤ 20 dinilai dengan norma dewasa, 4 salah ketik persentil EPPS.xls ikut tersalin
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `app/Services/ScoringEngineService.php` (`kelompokSegmen` cabang forced choice), `database/seeders/data/norma_epps_full.csv`, `database/seeders/EppsNormaSeeder.php` (konstanta `KOREKSI`), `database/migrations/2026_11_29_000002_koreksi_salah_ketik_norma_epps.php`, `app/Http/Controllers/Admin/HasilTesController.php`, `resources/views/admin/alat-tes/norma.blade.php` (hapus "kolom tidak dipakai"), `resources/views/admin/hasil-tes/partials/epps.blade.php`, `tests/Feature/SkoringPatokanTest.php`, `tests/Feature/PsikogramHasilTesTest.php` |
+| Masalah | (1) Kelompok norma EPPS selalu General Adult (3/4). EPPS Klasikal.xls memilih College Student (1/2) untuk usia ≤ 20. Peserta 8 & 12 (20 th) dinilai salah, contoh peserta 8: ord persentil 9 "Rendah", seharusnya 46 "Sedang"; het 91 "Tinggi", seharusnya 76 "Sedang". Total 10 kategori berubah di 2 sesi. (2) Salah ketik persentil EPPS.xls (juga ada di Klasikal) tersalin ke CSV/DB: Dewasa wanita end RS22 = 9 (tetangga 85/94); Mahasiswa pria aut RS11 = 38 (22/34), nur RS12 = 7 (31/46), het RS13 = 3 (19/27). |
+| Akar | Fix #17 hanya membaca EPPS.xls, yang kodenya diisi manual oleh pemeriksa. EPPS Klasikal.xls (aturan otomatis usia + jenis kelamin) tidak dibaca. Pemeriksaan salah ketik saat itu hanya menemukan het 544. Tidak ada pengecekan monoton. |
+| Fix | `kelompokSegmen`: usia (pada tanggal tes) ≤ 20 → 1/2, selebihnya 3/4, + 1 bila wanita. Tanpa tanggal lahir → dewasa. Koreksi salah ketik di CSV + `EppsNormaSeeder::KOREKSI` (satu digit hilang/tertukar, tepat di tengah tetangga: 90, 28, 37, 23; kelompok 1 perlu konfirmasi psikolog). Migrasi mengoreksi DB berjalan. Laporan EPPS menyebut kelompok norma yang dipakai. Halaman norma tidak lagi menandai kolom mahasiswa "tidak dipakai". |
+| Verifikasi | `migrate` OK, 5 sel terkoreksi (dicek di DB). `hitung-ulang` 31 hasil, 0 gagal. 7 sesi × 16 kebutuhan dibandingkan dengan lookup VLOOKUP EPPS.xls (+koreksi) di Python: **112/112 cocok**; hanya sesi 8/2 & 12/2 berubah. Test baru: CSV persentil monoton naik per kelompok × kebutuhan, dan **terbukti gagal** saat CSV lama dikembalikan ("kelompok 1 aut RS 12"). Kelompok otomatis: 20 th wanita → 2, tepat 21 th → 4, tanpa tanggal lahir → 3. Halaman norma & laporan detail/print/pdf render. Suite **82/82**. |
+| Pelajaran | **Koreksi Fix #43:** klaim "Suite 79/80, 1 gagal = flaky ME" keliru. `PsikogramHasilTesTest` juga error (`Undefined array key "Baik sekali"`, peta label Kraepelin lama di test) tapi terlewat karena hanya kolom `failures` JSON PHPUnit yang dibaca, bukan `errors`. Selalu baca `result` + jumlah `passed` vs `tests`. Untuk tabel norma salinan Excel, pasang test monoton agar salah ketik tertangkap otomatis. |
+| Log Keyword | EPPS College Student, General Adult, usia 20, EPPS Klasikal, kelompokSegmen forced_choice, salah ketik persentil, KOREKSI, norma_epps_full.csv, monoton |
+| Deploy | `php artisan migrate` lalu `php artisan psikotes:hitung-ulang`. |
+
+---
+
+### Fix #43 — Kraepelin: kategori dari data simulasi (bukan patokan), pendidikan peserta teks bebas sehingga norma per pendidikan tak bisa dipakai
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `database/seeders/KraepelinNormaSeeder.php` (baru, menggantikan `KraepelinLevelSeeder.php` yang dihapus), `database/migrations/2026_11_29_000001_norma_kraepelin_per_pendidikan.php`, `app/Services/ScoringEngineService.php` (`kelompokSegmen` cabang grid, `scoreGrid` lookup norma), `app/helpers.php` (`daftar_pendidikan`, `nama_kelompok_norma`), `app/Http/Controllers/Admin/HasilTesController.php`, `app/Http/Controllers/Admin/AlatTesController.php`, 5 FormRequest pendidikan, form register/kandidat/karyawan/profil, `resources/views/admin/alat-tes/norma.blade.php`, `resources/views/admin/hasil-tes/partials/kraepelin.blade.php`, `resources/views/admin/hasil-tes/detail.blade.php`, test di `SkoringPatokanTest` & `AlatTesHalamanTest` |
+| Masalah | Kategori Kraepelin memakai ambang karangan "data simulasi n=117" (`KraepelinLevelSeeder`). Contoh peserta 7 sesi 69 (SMA, Tianker 44): app **Baik Sekali**, patokan **Kurang sekali**; Panker 15,1: app Cukup, patokan Baik sekali. Pendidikan terakhir disimpan sebagai teks bebas ("S1 Teknik Informatika", "awd"), jadi tidak bisa dipetakan ke norma. |
+| Akar | **Kesalahan sesi sendiri (Fix #17/#32):** Kraepelin.xls dibaca lewat COM Excel SaveAs .xlsx, yang membuang macro VBA. Norma ada di macro `CommandButton1_Click` (tombol "Analisis"): batas Panker/Janker/Hanker/Tianker per kode pendidikan (SMEA, STM, SMA, Sarjana muda, Sarjana; sebagian L/P). Fix #32 lalu menulis "Kraepelin.xls tidak punya kategori", yang keliru. |
+| Fix | Norma macro disalin ke `norma_konversi` (skor mentah → kode 1–5, 120 baris), dan `level_dimensi` 1–5 = Kurang sekali/Kurang/Sedang/Baik/Baik sekali (`arah_skor` semua tinggi_baik setelah konversi). Kelompok = pendidikan peserta: `SMA_L/SMA_P/SMK/D3_L/D3_P/SARJANA` dipilih otomatis dari `pendidikan_terakhir` + jenis kelamin. Kosong/tak dikenal → SARJANA (Case Else macro) + peringatan di laporan. Batas norma jadi `decimal(12,4)`; lookup memakai nilai belum dibulatkan (4 desimal), batas "<=" inklusif seperti macro. Pendidikan jadi dropdown SMA/SMK/D3/S1/S2 (`daftar_pendidikan()`, validasi `in:`). Migrasi memetakan teks lama dari awalannya; yang tak dikenali dibiarkan agar data tidak hilang. Halaman norma: tampilan per kelompok untuk norma yang rentangnya berbeda tiap kelompok, dengan label kategori dan rentang "≤ / > / ≥". |
+| Verifikasi | `migrate` OK; `psikotes:hitung-ulang` → 31 hasil, 0 gagal. Kategori 11 sesi × 4 faktor dibandingkan dengan reimplementasi Python `Select Case` macro: **44/44 cocok** (sebelumnya level_id kosong/simulasi). Test batas: 12,483 → Sedang, 12,4831 → Baik (SMA); Tianker SMA wanita 28 → Kurang sekali, 3 → Baik sekali; rentang bersambung tanpa celah untuk 24 kombinasi faktor × kelompok. Laporan detail/print/pdf peserta 7/69 render dengan "Norma pendidikan: SMA pria"; user 31 (pendidikan kosong) mendapat peringatan. Suite 79/80: 1 gagal = `test_subtes_me_ada_panduan_dan_opsi_berlabel_kelompok`, **flaky sudah ada sebelumnya** (2 gagal dari 6 kali jalan, urutan soal ME acak; lolos juga saat perubahan di-stash). |
+| Pelajaran | File .xls/.xlsm patokan **wajib dicek macro-nya** (`olevba --decode`) sebelum menyimpulkan "tidak ada norma". Dua kesimpulan sesi lama ternyata salah karena hanya membaca sel. Peserta 7 sesi 69: Tianker kini 44 (dulu 43) karena `hitung-ulang` merekap ulang kolom dari input mentah. Ini tidak terkait fix ini dan perlu dicek terpisah. |
+| Log Keyword | Kraepelin norma pendidikan, macro VBA, olevba, CommandButton1_Click, Panker Janker Hanker Tianker, KraepelinNormaSeeder, SMA_L SARJANA, daftar_pendidikan, pendidikan_terakhir, decimal 12,4 |
+| Deploy | `php artisan migrate` lalu `php artisan psikotes:hitung-ulang`. Admin perlu memilih ulang pendidikan peserta yang datanya tidak dikenali (contoh di DB lokal: "awd", "asdadw", "JASHD", kosong). |
+
+---
+
 ### Fix #42 — IST: opsi soal ME hanya huruf tanpa kelompok, ME tanpa instruksi, panduan RA salah, durasi subtes ditulis mati
 
 | Field | Detail |

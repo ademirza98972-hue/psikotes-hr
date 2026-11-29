@@ -36,14 +36,14 @@ class PsikogramHasilTesTest extends TestCase
     public function test_psikogram_tampil_bila_dimensi_punya_bidang_laporan(): void
     {
         $this->actingAs($this->admin());
-        // Kraepelin 69/7: level Rendah/Kurang/Cukup/Baik/Baik Sekali lengkap
+        // Kraepelin 69/7: level norma macro Kurang sekali/Kurang/Sedang/Baik/Baik sekali
         $dimensiIds = $this->pasangBidang('KRP', 69, 7, 'Sikap Kerja');
 
         $res = $this->get('/admin/hasil-tes/69/7')->assertOk();
         $aspek = collect($res->viewData('psikogram')['Sikap Kerja']);
         $this->assertCount($dimensiIds->count(), $aspek);
-        // Kategori = level hasil skoring; Keajegan/Ketelitian berskala terbalik (skor kecil = Baik Sekali)
-        $singkat = ['Rendah' => 'R', 'Kurang' => 'K', 'Cukup' => 'C', 'Baik' => 'B', 'Baik Sekali' => 'BS'];
+        // Kategori = level hasil skoring (Kurang sekali → R, Sedang → C)
+        $singkat = ['Kurang sekali' => 'R', 'Kurang' => 'K', 'Sedang' => 'C', 'Baik' => 'B', 'Baik sekali' => 'BS'];
         $harapan = HasilSkorPeserta::with(['dimensi', 'level'])->where(['sesi_tes_id' => 69, 'user_id' => 7])->whereIn('dimensi_id', $dimensiIds)->get()
             ->mapWithKeys(fn ($h) => [$h->dimensi->nama_dimensi => $singkat[$h->level->label]])->sort()->all();
         $this->assertSame($harapan, $aspek->pluck('kategori_hasil', 'nama_dimensi')->sort()->all());

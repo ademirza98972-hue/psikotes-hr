@@ -5,15 +5,20 @@
     $angka = fn ($n) => number_format((float) $n, 0, ',', '.');
     $desimal = fn ($n) => rtrim(rtrim(number_format((float) $n, 2, ',', '.'), '0'), ',');
 
-    // Nama kelompok yang mudah dibaca. EPPS: 3/4 dipakai sistem (jenis kelamin), lihat ScoringEngineService::kelompokSegmen
-    $namaKelompok = fn ($k) => match (true) {
-        (bool) preg_match('/^USIA_(\d+)_(\d+)$/', $k, $m) => "Usia {$m[1]}–{$m[2]}",
-        $k === '3' => 'Dewasa pria',
-        $k === '4' => 'Dewasa wanita',
-        $k === 'default' => 'Semua peserta',
-        default => "Kelompok {$k}",
+    $namaKelompok = fn ($k) => nama_kelompok_norma((string) $k);
+    // Rentang skor mentah; batas ±9999 = tak terbatas, min berdesimal ke-4 = "lebih dari" batas sebelumnya
+    $desimal3 = fn ($n) => rtrim(rtrim(number_format((float) $n, 3, ',', '.'), '0'), ',');
+    $fmtRentang = function ($min, $max) use ($desimal3) {
+        $lebihDari = abs(round((float) $min, 3) - (float) $min) > 1e-9;
+        $bawah = $lebihDari ? '> ' . $desimal3((float) $min - 0.0001) : $desimal3($min);
+        return match (true) {
+            (float) $min <= -9999 => '≤ ' . $desimal3($max),
+            (float) $max >= 9999 => $lebihDari ? $bawah : '≥ ' . $desimal3($min),
+            (float) $min === (float) $max => $desimal3($min),
+            default => $bawah . ' – ' . $desimal3($max),
+        };
     };
-    $kelompokTakTerpakai = $alatTes->format_dasar === 'Forced Choice' ? ['1', '2'] : [];
+    $label = fn ($hasil) => $labelHasil->first(fn ($l) => (float) $l->skor_min <= (float) $hasil && (float) $hasil <= (float) $l->skor_max)?->label;
     $judulTahap = fn ($tahap) => match (true) {
         $dipilih?->kode_dimensi === 'IQ' && (int) $tahap === 1 => 'Tahap 1 — jumlah skor mentah ke skor standar (SW)',
         $dipilih?->kode_dimensi === 'IQ' && (int) $tahap === 2 => 'Tahap 2 — skor standar (SW) ke IQ',
@@ -37,7 +42,7 @@
             <p class="text-muted-foreground">
                 <span class="font-medium text-foreground">Cara membaca:</span> cari baris skor mentah peserta, lalu kolom kelompoknya.
                 Angka di persilangan itulah skor yang dipakai di laporan. Sistem memilih kelompok otomatis
-                @if ($alatTes->kode === 'IST') dari usia peserta pada tanggal tes. @elseif ($kelompokTakTerpakai) dari jenis kelamin peserta. @else untuk semua peserta. @endif
+                @if ($alatTes->kode === 'IST') dari usia peserta pada tanggal tes. @elseif ($alatTes->pola_skoring === 'grid') dari pendidikan terakhir dan jenis kelamin peserta (pendidikan kosong = Sarjana). @elseif ($alatTes->format_dasar === 'Forced Choice') dari usia (≤ 20 tahun = mahasiswa) dan jenis kelamin peserta. @else untuk semua peserta. @endif
             </p>
         </div>
 
@@ -71,6 +76,29 @@
                         @if ($judul = $judulTahap($tahap))
                             <h3 class="text-sm font-medium">{{ $judul }}</h3>
                         @endif
+                        @if ($m['kolom']->count() > 1 && count($m['sel']) * 2 > $m['jumlah'])
+                        {{-- Tiap kelompok punya rentang sendiri (mis. Kraepelin per pendidikan): satu tabel per kelompok --}}
+                        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            @foreach ($m['kolom'] as $k)
+                                <div class="overflow-hidden rounded-lg border border-border">
+                                    <p class="border-b border-border bg-muted px-3 py-2 text-xs font-medium">{{ $namaKelompok($k) }}</p>
+                                    <table class="w-full text-sm">
+                                        <thead class="sr-only"><tr><th scope="col">Skor mentah</th><th scope="col">Hasil</th></tr></thead>
+                                        <tbody>
+                                            @foreach ($m['sel'] as $r => $isi)
+                                                @continue(! isset($isi[$k]))
+                                                @php [$min, $max] = explode('|', $r); $lbl = $label($isi[$k]); @endphp
+                                                <tr class="border-b border-border last:border-b-0">
+                                                    <th scope="row" class="px-3 py-1.5 text-left font-mono text-xs font-medium tabular-nums">{{ $fmtRentang($min, $max) }}</th>
+                                                    <td class="px-3 py-1.5 text-right text-xs">{{ $lbl ?? $desimal($isi[$k]) }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @endforeach
+                        </div>
+                        @else
                         {{-- tabel boleh bergulir di dalam kotaknya sendiri; kepala & kolom skor mentah tetap terlihat --}}
                         <div class="max-h-[32rem] overflow-auto rounded-lg border border-border">
                             <table class="w-full border-separate border-spacing-0 text-sm">
@@ -78,8 +106,7 @@
                                     <tr>
                                         <th scope="col" class="sticky left-0 top-0 z-20 border-b border-r border-border bg-muted px-3 py-2 text-left text-xs font-medium text-muted-foreground">Skor mentah</th>
                                         @foreach ($m['kolom'] as $k)
-                                            <th scope="col" class="sticky top-0 z-10 whitespace-nowrap border-b border-border bg-muted px-3 py-2 text-right text-xs font-medium {{ in_array($k, $kelompokTakTerpakai, true) ? 'text-muted-foreground/60' : 'text-foreground' }}"
-                                                @if (in_array($k, $kelompokTakTerpakai, true)) title="Tidak dipakai sistem saat ini" @endif>
+                                            <th scope="col" class="sticky top-0 z-10 whitespace-nowrap border-b border-border bg-muted px-3 py-2 text-right text-xs font-medium text-foreground">
                                                 {{ $namaKelompok($k) }}
                                             </th>
                                         @endforeach
@@ -90,10 +117,10 @@
                                         @php [$min, $max] = explode('|', $rentang); @endphp
                                         <tr class="group">
                                             <th scope="row" class="sticky left-0 z-10 border-b border-r border-border bg-card px-3 py-1.5 text-left font-mono text-xs font-medium tabular-nums group-last:border-b-0 group-hover:bg-muted">
-                                                {{ $desimal($min) }}@if ((float) $max !== (float) $min)–{{ $desimal($max) }}@endif
+                                                {{ $fmtRentang($min, $max) }}
                                             </th>
                                             @foreach ($m['kolom'] as $k)
-                                                <td class="border-b border-border px-3 py-1.5 text-right font-mono tabular-nums group-last:border-b-0 group-hover:bg-muted/60 {{ in_array($k, $kelompokTakTerpakai, true) ? 'text-muted-foreground/60' : '' }}">
+                                                <td class="border-b border-border px-3 py-1.5 text-right font-mono tabular-nums group-last:border-b-0 group-hover:bg-muted/60">
                                                     {{ isset($isi[$k]) ? $desimal($isi[$k]) : '·' }}
                                                 </td>
                                             @endforeach
@@ -102,8 +129,6 @@
                                 </tbody>
                             </table>
                         </div>
-                        @if ($kelompokTakTerpakai && $m['kolom']->intersect($kelompokTakTerpakai)->isNotEmpty())
-                            <p class="text-xs text-muted-foreground">Kolom abu-abu (kelompok {{ implode(' & ', $kelompokTakTerpakai) }}) tersimpan dari sumber norma tetapi tidak dipakai saat skoring.</p>
                         @endif
                     </section>
                 @endforeach

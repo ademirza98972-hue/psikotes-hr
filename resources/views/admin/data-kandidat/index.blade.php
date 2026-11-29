@@ -153,7 +153,7 @@
                         <x-ui.td class="hidden font-mono text-xs text-muted-foreground xl:table-cell">{{ $profil?->nik_kandidat ?? '—' }}</x-ui.td>
                         <x-ui.td class="hidden whitespace-normal! md:table-cell">
                             <p>{{ $profil?->posisi?->nama_posisi ?? '—' }}</p>
-                            <p class="text-xs text-muted-foreground">{{ $profil?->pendidikan_terakhir ?? '' }}</p>
+                            <p class="text-xs text-muted-foreground">{{ daftar_pendidikan()[$profil?->pendidikan_terakhir] ?? $profil?->pendidikan_terakhir ?? '' }}</p>
                         </x-ui.td>
                         <x-ui.td class="hidden sm:table-cell">
                             <x-ui.badge :variant="$varianStatus">{!! $badgeStatus !!}</x-ui.badge>
@@ -267,7 +267,10 @@
                     <x-ui.input id="k-tgl" name="tanggal_lahir" type="date" required x-model="form.tanggal_lahir" />
                 </x-ui.field>
                 <x-ui.field label="Pendidikan terakhir" for="k-pend" error="pendidikan_terakhir">
-                    <x-ui.input id="k-pend" name="pendidikan_terakhir" required maxlength="255" x-model="form.pendidikan_terakhir" placeholder="Contoh: S1 Psikologi" />
+                    <x-ui.select id="k-pend" name="pendidikan_terakhir" required x-model="form.pendidikan_terakhir">
+                        <option value="">Pilih pendidikan</option>
+                        @foreach (daftar_pendidikan() as $nilai => $label)<option value="{{ $nilai }}">{{ $label }}</option>@endforeach
+                    </x-ui.select>
                 </x-ui.field>
             </fieldset>
 

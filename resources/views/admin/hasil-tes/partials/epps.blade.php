@@ -15,8 +15,6 @@
 @endphp
 
 <p style="margin:4px 0 8px 0;color:#555;font-size:9.5px;">
-    Skor mentah (RS) 0–28 per kebutuhan, dikonversi ke persentil norma <em>General Adult</em>
-    (pria/wanita sesuai jenis kelamin peserta).
     Kategori persentil: ≤3 Sangat Rendah &middot; 4–16 Rendah &middot; 17–84 Sedang &middot; 85–96 Tinggi &middot; ≥97 Sangat Tinggi.
 </p>
 
@@ -26,8 +24,8 @@
     <thead>
         <tr>
             <th style="{{ $_th }}width:4%;text-align:center;">No</th>
-            <th style="{{ $_th }}width:27%;text-align:left;">Aspek (Kebutuhan EPPS)</th>
-            <th style="{{ $_th }}width:6%;text-align:center;">RS</th>
+            <th style="{{ $_th }}width:27%;text-align:left;">Kebutuhan</th>
+            <th style="{{ $_th }}width:6%;text-align:center;">Skor</th>
             <th style="{{ $_th }}width:8%;text-align:center;">Persentil</th>
             <th style="{{ $_th }}width:12%;text-align:center;">Kategori</th>
             <th style="{{ $_th }}text-align:left;">Interpretasi</th>
@@ -81,7 +79,7 @@
         </tr>
     @endforeach
 </table>
-<div style="font-size:8.5px;color:#666;margin-bottom:8px;">Area abu-abu = rentang Sedang (persentil 17–84). Batang di kanan area = di atas rata-rata kelompok norma.</div>
+<div style="font-size:8.5px;color:#666;margin-bottom:8px;">Area abu-abu = rentang Sedang (persentil 17–84). Batang di kanan area = di atas rata-rata.</div>
 
 {{-- C. VALIDITAS --}}
 <div style="font-weight:700;font-size:10.5px;margin:10px 0 4px;">C. Validitas Jawaban</div>

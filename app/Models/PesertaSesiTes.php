@@ -23,6 +23,7 @@ class PesertaSesiTes extends Model
         'tanggal_pengerjaan',
         'waktu_mulai',
         'catatan_hr',
+        'rekomendasi_hr',
     ];
 
     protected $casts = [

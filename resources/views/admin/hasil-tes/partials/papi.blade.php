@@ -82,7 +82,7 @@
 @endphp
 
 <p style="margin:4px 0 8px 0;color:#555;font-size:9.5px;">
-    Skor tiap faktor 0–9 (jumlah pilihan pada 90 pasang pernyataan). Interpretasi mengikuti kolom Analisis Papi Kostick.xls.
+    Skor tiap faktor 0–9 (jumlah pilihan pada 90 pasang pernyataan).
 </p>
 
 {{-- A. SKOR & INTERPRETASI --}}

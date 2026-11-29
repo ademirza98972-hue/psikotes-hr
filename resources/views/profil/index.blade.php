@@ -20,7 +20,7 @@
         $tipe === 'karyawan' ? ['Posisi', $dataKaryawan?->posisi?->nama_posisi ?? '–', 'work'] : null,
         $tipe === 'kandidat' ? ['NIK KTP', $profilKandidat?->nik_kandidat ?? '–', 'fingerprint', true] : null,
         $tipe === 'kandidat' ? ['Posisi dilamar', $profilKandidat?->posisi?->nama_posisi ?? '–', 'work'] : null,
-        $tipe === 'kandidat' ? ['Pendidikan terakhir', $profilKandidat?->pendidikan_terakhir ?? '–', 'school'] : null,
+        $tipe === 'kandidat' ? ['Pendidikan terakhir', daftar_pendidikan()[$profilKandidat?->pendidikan_terakhir] ?? $profilKandidat?->pendidikan_terakhir ?? '–', 'school'] : null,
     ]);
 @endphp
 
@@ -42,7 +42,6 @@
 
         {{-- KARTU AKUN + FOTO --}}
         <x-ui.card class="overflow-hidden">
-            <div class="bg-brand-gradient h-1"></div>
             <form method="POST" action="{{ route('profil.unggah-foto') }}" enctype="multipart/form-data"
                   class="flex flex-col items-center gap-4 px-6 py-6 text-center" x-data="{ memuat: false }"
                   @submit="memuat = true">
@@ -113,7 +112,7 @@
                         @method('PUT')
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <x-ui.field label="Tanggal lahir" for="tanggal_lahir" error="tanggal_lahir"
-                                        description="Dipakai untuk menentukan kelompok usia pada skor IST.">
+                                        description="Pastikan sesuai KTP.">
                                 <x-ui.input id="tanggal_lahir" name="tanggal_lahir" type="date" max="{{ now()->toDateString() }}"
                                             value="{{ old('tanggal_lahir', $tanggalLahir ? \Carbon\Carbon::parse($tanggalLahir)->format('Y-m-d') : '') }}"
                                             :aria-invalid="$errors->has('tanggal_lahir') ? 'true' : null" />

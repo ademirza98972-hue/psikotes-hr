@@ -72,4 +72,15 @@ class AlatTesHalamanTest extends TestCase
 
         $this->assertSame($maks + 1, (int) DimensiAlatTes::where('alat_tes_id', $alat->id)->where('kode_dimensi', 'UJI')->value('urutan'));
     }
+
+    public function test_norma_kraepelin_tampil_per_pendidikan_dengan_label_kategori(): void
+    {
+        $krp = AlatTes::where('kode', 'KRP')->firstOrFail();
+        $dim = DimensiAlatTes::where('alat_tes_id', $krp->id)->where('kode_dimensi', 'KECEPATAN')->firstOrFail();
+        $this->actingAs($this->admin());
+
+        $this->get("/admin/alat-tes/{$krp->id}/norma?dimensi={$dim->id}")->assertOk()
+            ->assertSeeInOrder(['SMA pria', '≤ 8,257', 'Kurang sekali', '> 14,598', 'Baik sekali'])
+            ->assertSee('Sarjana')->assertSee('pendidikan terakhir');
+    }
 }

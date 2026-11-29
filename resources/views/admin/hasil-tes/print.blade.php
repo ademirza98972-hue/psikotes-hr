@@ -236,31 +236,36 @@
             <td class="label-cell">Tujuan Tes</td>
             <td>{{ $tujuanTes }}</td>
         </tr>
+        <tr>
+            <td class="label-cell">Usia Saat Tes</td>
+            <td>{{ ($hasilTes['usia'] ?? null) !== null ? $hasilTes['usia'] . ' tahun' : '—' }}</td>
+            <td class="label-cell">Pendidikan</td>
+            <td>{{ $hasilTes['pendidikan'] ?? '—' }}</td>
+        </tr>
     </table>
 
-    {{-- Ringkasan Alat Tes --}}
-    <div class="section-title">Ringkasan Alat Tes</div>
+    {{-- Hasil utama per bagian: sekali lihat --}}
+    @php $sorotan = collect($hasilTes['ringkasan'] ?? [])->pluck('sorotan', 'bagian'); @endphp
+    <div class="section-title">Hasil Utama</div>
     <table>
         <thead class="th-row">
             <tr>
                 <th style="width:5%;">No</th>
-                <th style="width:40%;">Nama Alat Tes</th>
-                <th style="width:20%;">Format</th>
-                <th style="width:15%;">Jumlah Dimensi</th>
-                <th style="width:20%;">Durasi Aktual</th>
+                <th style="width:25%;">Bagian</th>
+                <th style="width:30%;">Alat Tes</th>
+                <th>Hasil Utama</th>
             </tr>
         </thead>
         <tbody>
             @forelse ($hasilTes['hasil_alat_tes'] as $i => $alat)
             <tr>
                 <td class="mark">{{ $i + 1 }}</td>
+                <td><strong>{{ nama_bagian_laporan($alat) }}</strong></td>
                 <td>{{ $alat['nama_alat_tes'] }}</td>
-                <td>{{ $alat['format_dasar'] ?? '—' }}</td>
-                <td class="mark">{{ is_countable($alat['skor_ringkas'] ?? []) ? count($alat['skor_ringkas']) : 0 }}</td>
-                <td>{{ $alat['durasi_pengerjaan_aktual'] ?? '—' }}</td>
+                <td>{{ $sorotan[nama_bagian_laporan($alat)] ?? '—' }}</td>
             </tr>
             @empty
-            <tr><td colspan="5" style="text-align:center; color:#94a3b8; font-style:italic;">Belum ada hasil tes</td></tr>
+            <tr><td colspan="4" style="text-align:center; color:#94a3b8; font-style:italic;">Belum ada hasil tes</td></tr>
             @endforelse
         </tbody>
     </table>
@@ -380,13 +385,13 @@
 
         {{-- EPPS --}}
         @if (str_contains(strtoupper($alat['nama_alat_tes']), 'EPPS') && !empty($alat['skor_ringkas']))
-            <div class="section-title">{{ $index + 1 }}. {{ $alat['nama_alat_tes'] }} &ndash; {{ $alat['format_dasar'] }}</div>
+            <div class="section-title">{{ $index + 1 }}. {{ nama_bagian_laporan($alat) }} &ndash; {{ $alat['nama_alat_tes'] }}</div>
             @include('admin.hasil-tes.partials.epps', ['alatTes' => $alat])
 
         {{-- CFIT --}}
         @elseif (str_contains($alat['nama_alat_tes'], 'CFIT') && !empty($alat['skor_ringkas']))
             @php $s = $alat['skor_ringkas'][0]; @endphp
-            <div class="section-title">{{ $index + 1 }}. {{ $alat['nama_alat_tes'] }} &ndash; {{ $alat['format_dasar'] }}</div>
+            <div class="section-title">{{ $index + 1 }}. {{ nama_bagian_laporan($alat) }} &ndash; {{ $alat['nama_alat_tes'] }}</div>
             <table style="border:none; margin-bottom:0;">
                 <tr style="border:none;">
                     <td style="width:80px; text-align:center; background:#eff6ff; border:1px solid #bfdbfe; padding:10px; border:none; vertical-align:middle;">
@@ -404,22 +409,22 @@
 
         {{-- Kraepelin / Grid --}}
         @elseif ($alat['format_dasar'] === 'Grid' && ($gridRingkasan = $alat['grid_ringkasan'] ?? null))
-            <div class="section-title">{{ $index + 1 }}. {{ $alat['nama_alat_tes'] }} &ndash; {{ $alat['format_dasar'] }}</div>
+            <div class="section-title">{{ $index + 1 }}. {{ nama_bagian_laporan($alat) }} &ndash; {{ $alat['nama_alat_tes'] }}</div>
             @include('admin.hasil-tes.partials.kraepelin', ['alatTes' => $alat])
 
         {{-- PAPIKOSTIK --}}
         @elseif (str_contains(strtoupper($alat['nama_alat_tes']), 'PAPIKOSTIK'))
-            <div class="section-title">{{ $index + 1 }}. {{ $alat['nama_alat_tes'] }} &ndash; {{ $alat['format_dasar'] }}</div>
+            <div class="section-title">{{ $index + 1 }}. {{ nama_bagian_laporan($alat) }} &ndash; {{ $alat['nama_alat_tes'] }}</div>
             @include('admin.hasil-tes.partials.papi', ['alatTes' => $alat])
 
         {{-- IST --}}
         @elseif (str_contains(strtoupper($alat['nama_alat_tes']), 'IST'))
-            <div class="section-title">{{ $index + 1 }}. {{ $alat['nama_alat_tes'] }} &ndash; {{ $alat['format_dasar'] }}</div>
+            <div class="section-title">{{ $index + 1 }}. {{ nama_bagian_laporan($alat) }} &ndash; {{ $alat['nama_alat_tes'] }}</div>
             @include('admin.hasil-tes.partials.ist', ['alatTes' => $alat])
 
         {{-- Generic --}}
         @elseif (!empty($alat['skor_ringkas']))
-            <div class="section-title">{{ $index + 1 }}. {{ $alat['nama_alat_tes'] }} &ndash; {{ $alat['format_dasar'] }}</div>
+            <div class="section-title">{{ $index + 1 }}. {{ nama_bagian_laporan($alat) }} &ndash; {{ $alat['nama_alat_tes'] }}</div>
             <table>
                 <thead class="th-row">
                     <tr>

@@ -204,7 +204,9 @@
                         <div class="space-y-3">
                             @foreach($soal_data['opsi'] as $opsi)
                                 @php
+                                    // Opsi ME bisa berupa huruf kelompok ("D") atau nama kelompoknya ("kesenian", soal 172–176)
                                     $hurufOpsi = strtoupper(trim($opsi['teks']));
+                                    $hurufOpsi = collect($kelompokMe)->search(fn ($k) => $k[0] === $hurufOpsi) ?: $hurufOpsi;
                                     $labelMe = $kelompokMe[$hurufOpsi][0] ?? null;
                                     $hurufTampil = $labelMe ? $hurufOpsi : $huruf($loop->index);
                                 @endphp

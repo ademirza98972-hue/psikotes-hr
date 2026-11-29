@@ -30,7 +30,7 @@ class RegisterRequest extends FormRequest
 
         if ($this->input('tipe_akun') === 'kandidat') {
             $aturan['posisi_dilamar'] = ['required', 'integer', 'exists:posisi,id'];
-            $aturan['pendidikan_terakhir'] = ['required', 'string', 'max:255'];
+            $aturan['pendidikan_terakhir'] = ['required', 'in:' . implode(',', array_keys(daftar_pendidikan()))];
             $aturan['nik_kandidat'] = ['required', 'string', 'digits:16'];
             $aturan['tanggal_lahir'] = ['nullable', 'date'];
             $aturan['jenis_kelamin'] = ['required', 'in:L,P'];

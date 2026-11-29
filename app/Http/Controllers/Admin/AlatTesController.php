@@ -146,8 +146,13 @@ class AlatTesController extends Controller
             }
         }
 
+        // Label level untuk skor hasil norma (mis. Kraepelin: kode 1–5 → Kurang sekali … Baik sekali)
+        $labelHasil = $dipilih
+            ? LevelDimensi::where('dimensi_id', $dipilih->id)->get(['label', 'skor_min', 'skor_max'])
+            : collect();
+
         return view('admin.alat-tes.norma', compact(
-            'alatTes', 'dimensi', 'jumlahNorma', 'barisPerDimensi', 'dimensiNorma', 'dipilih', 'matriks'
+            'alatTes', 'dimensi', 'jumlahNorma', 'barisPerDimensi', 'dimensiNorma', 'dipilih', 'matriks', 'labelHasil'
         ));
     }
 

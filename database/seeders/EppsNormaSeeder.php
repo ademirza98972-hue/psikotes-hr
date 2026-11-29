@@ -7,8 +7,26 @@ use App\Models\DimensiAlatTes;
 use App\Models\NormaKonversi;
 use Illuminate\Database\Seeder;
 
+/**
+ * Norma persentil EPPS dari EPPS.xls (BQ16:EF44): kelompok 1/2 = College Student pria/wanita,
+ * 3/4 = General Adult pria/wanita (dipilih otomatis, lihat ScoringEngineService::kelompokSegmen).
+ * CSV sudah memuat KOREKSI salah ketik di bawah (Excel tetap salah; jangan disalin ulang).
+ */
 class EppsNormaSeeder extends Seeder
 {
+    /**
+     * Salah ketik di EPPS.xls (sama di EPPS Klasikal.xls): [kelompok, skor mentah, kode, nilai Excel, koreksi].
+     * Persentil harus naik seiring skor mentah; koreksi = satu digit hilang/tertukar yang tepat di
+     * tengah tetangganya. Kelompok 1 perlu dikonfirmasi psikolog.
+     */
+    public const KOREKSI = [
+        ['3', 11, 'het', 544, 54], // 50 → ? → 58
+        ['4', 22, 'end', 9, 90],   // 85 → ? → 94
+        ['1', 11, 'aut', 38, 28],  // 22 → ? → 34
+        ['1', 12, 'nur', 7, 37],   // 31 → ? → 46
+        ['1', 13, 'het', 3, 23],   // 19 → ? → 27
+    ];
+
     public function run(): void
     {
         $alatTes = AlatTes::where('kode', 'EPPS')->first();

@@ -15,6 +15,7 @@ class SimpanCatatanHasilTesRequest extends FormRequest
     {
         return [
             'catatan_hr' => 'nullable|string|max:5000',
+            'rekomendasi_hr' => 'nullable|in:' . implode(',', array_keys(daftar_rekomendasi())),
         ];
     }
 
@@ -22,6 +23,7 @@ class SimpanCatatanHasilTesRequest extends FormRequest
     {
         return [
             'max' => ':attribute maksimal :max karakter.',
+            'in' => ':attribute tidak valid.',
         ];
     }
 
@@ -29,6 +31,7 @@ class SimpanCatatanHasilTesRequest extends FormRequest
     {
         return [
             'catatan_hr' => 'catatan HR',
+            'rekomendasi_hr' => 'rekomendasi',
         ];
     }
 }

@@ -96,6 +96,9 @@ class ScoringEngineService
             ->get()
             ->keyBy('id');
 
+        // Usia ≤ 20 memakai IST_Norma_Usia.xls: GE dinormakan dari skor mentah 0–32 (tanpa konversi)
+        $geMentah = in_array($kelompokSegmen, \Database\Seeders\IstNormaUsiaMudaSeeder::KELOMPOK, true);
+
         $skorMentahTotal = 0;
         foreach ($subtesRange as $kode => [$nomorMin, $nomorMax]) {
             if (!isset($dimensiMap[$kode])) {
@@ -124,7 +127,7 @@ class ScoringEngineService
                         $rawGE += 1;
                     }
                 }
-                $benar = $this->convertGeRawToEquivalent($rawGE);
+                $benar = $geMentah ? $rawGE : $this->convertGeRawToEquivalent($rawGE);
             } else {
                 foreach ($soalSubtes as $soal) {
                     $jaw = $jawaban->get($soal->id);
@@ -179,12 +182,13 @@ class ScoringEngineService
             $skorMentahTotal += $benar;
         }
 
-        // IQ Total (patokan Sofware IST.xlsx): jumlah RW 9 subtes (GE pakai nilai konversi)
-        // → tahap 1: tabel JUMLAH per usia (RW → SW) → tahap 2: sheet "Norma IQ" (SW → IQ).
+        // IQ Total: jumlah RW 9 subtes → tahap 1: tabel JUMLAH/Gesamt per usia (RW → SW)
+        // → tahap 2: SW → IQ milik kelompoknya (usia ≤ 20, IST_Norma_Usia.xls) atau "Norma IQ" Sofware IST (default).
         if (isset($dimensiMap['IQ'])) {
             $swTotal = $this->normaTerdekat($alatTesId, $dimensiMap['IQ'], $kelompokSegmen, 1, $skorMentahTotal);
             $iqTotal = $swTotal === null ? 0
-                : ($this->normaTerdekat($alatTesId, $dimensiMap['IQ'], 'default', 2, $swTotal) ?? $swTotal);
+                : ($this->normaTerdekat($alatTesId, $dimensiMap['IQ'], $kelompokSegmen, 2, $swTotal)
+                    ?? $this->normaTerdekat($alatTesId, $dimensiMap['IQ'], 'default', 2, $swTotal) ?? $swTotal);
 
             HasilSkorPeserta::updateOrCreate(
                 [
@@ -441,7 +445,7 @@ class ScoringEngineService
         return $results;
     }
 
-    public function scoreGrid(int $userId, int $sesiTesId, int $alatTesId): Collection
+    public function scoreGrid(int $userId, int $sesiTesId, int $alatTesId, string $kelompokSegmen = 'SARJANA'): Collection
     {
         $kodes = ['KECEPATAN', 'KETELITIAN', 'KETAHANAN', 'KEAJEGAN'];
         $dimensiByKode = DimensiAlatTes::where('alat_tes_id', $alatTesId)
@@ -507,6 +511,9 @@ class ScoringEngineService
         }
         $keajegan = round($totalDeviasi / $n, 2);
 
+        // Kategori dari norma per pendidikan (Kraepelin.xls) memakai nilai belum dibulatkan, seperti macro
+        $nilaiNorma = ['KECEPATAN' => $panker, 'KETELITIAN' => $ketelitian, 'KETAHANAN' => $b * 50, 'KEAJEGAN' => $totalDeviasi / $n];
+
         $results = collect([
             [
                 'kode_dimensi' => 'KECEPATAN',
@@ -530,8 +537,10 @@ class ScoringEngineService
             ],
         ]);
 
-        return $results->map(function ($item) use ($userId, $sesiTesId, $alatTesId, $dimensiByKode) {
+        return $results->map(function ($item) use ($userId, $sesiTesId, $alatTesId, $dimensiByKode, $kelompokSegmen, $nilaiNorma) {
             $dimensiId = $dimensiByKode[$item['kode_dimensi']];
+            // Norma → kode 1–5 → level; tanpa norma (instalasi lama) level dicari dari skor langsung
+            $kodeNorma = $this->normaTerdekat($alatTesId, $dimensiId, $kelompokSegmen, 1, round($nilaiNorma[$item['kode_dimensi']], 4));
             return HasilSkorPeserta::updateOrCreate(
                 [
                     'user_id'     => $userId,
@@ -542,7 +551,7 @@ class ScoringEngineService
                 [
                     'skor_mentah' => $item['skor_mentah'],
                     'skor_akhir'  => $item['skor_akhir'],
-                    'level_id'    => $this->cariLevelId($dimensiId, (float) $item['skor_akhir']),
+                    'level_id'    => $this->cariLevelId($dimensiId, $kodeNorma ?? (float) $item['skor_akhir']),
                 ]
             );
         });
@@ -559,15 +568,18 @@ class ScoringEngineService
 
     /**
      * Kelompok norma peserta untuk suatu alat tes.
-     * Forced choice (EPPS): 3 = General Adult (Men), 4 = General Adult (Women).
+     * Forced choice (EPPS): 1/2 = College Student pria/wanita (usia ≤ 20), 3/4 = General Adult pria/wanita.
      * IST: kelompok usia sheet "USIA xx - yy" (Sofware IST.xlsx); usia dihitung pada tanggal tes.
      */
     public function kelompokSegmen(\App\Models\User $user, \App\Models\AlatTes $alatTes, ?\DateTimeInterface $tanggalTes = null): string
     {
         if (strtolower(str_replace(' ', '_', $alatTes->format_dasar ?? '')) === 'forced_choice') {
             $jenisKelamin = $user->dataKaryawan?->jenis_kelamin ?? $user->profilKandidat?->jenis_kelamin;
+            $tanggalLahir = $user->dataKaryawan?->tanggal_lahir ?? $user->profilKandidat?->tanggal_lahir;
+            // EPPS Klasikal.xls: usia ≤ 20 → College Student (1/2), selebihnya General Adult (3/4)
+            $mahasiswa = $tanggalLahir && (int) \Carbon\Carbon::parse($tanggalLahir)->diffInYears($tanggalTes ?? now()) <= 20;
 
-            return $jenisKelamin === 'P' ? '4' : '3';
+            return (string) (($mahasiswa ? 1 : 3) + ($jenisKelamin === 'P' ? 1 : 0));
         }
 
         if ($alatTes->kode === 'IST') {
@@ -576,14 +588,31 @@ class ScoringEngineService
                 ? (int) \Carbon\Carbon::parse($tanggalLahir)->diffInYears($tanggalTes ?? now())
                 : 25;
 
-            // ponytail: patokan tidak punya norma <21 dan 46–50 → pakai kelompok terdekat yang tersedia
+            // ≤ 20: IST_Norma_Usia.xls (per tahun s.d. 18, lalu 19–20); ≥ 21: Sofware IST.xlsx.
+            // ponytail: patokan tidak punya norma 46–50 → pakai kelompok terdekat (51–60)
             return match (true) {
+                $usia <= 13 => 'USIA_13_13',
+                $usia <= 18 => "USIA_{$usia}_{$usia}",
+                $usia <= 20 => 'USIA_19_20',
                 $usia <= 25 => 'USIA_21_25',
                 $usia <= 30 => 'USIA_26_30',
                 $usia <= 35 => 'USIA_31_35',
                 $usia <= 40 => 'USIA_36_40',
                 $usia <= 45 => 'USIA_41_45',
                 default     => 'USIA_51_60',
+            };
+        }
+
+        // Kraepelin: norma per pendidikan (macro Kraepelin.xls); kosong → Sarjana (Case Else macro)
+        if ($alatTes->pola_skoring === 'grid') {
+            $pendidikan = $user->dataKaryawan?->pendidikan_terakhir ?? $user->profilKandidat?->pendidikan_terakhir;
+            $wanita = ($user->dataKaryawan?->jenis_kelamin ?? $user->profilKandidat?->jenis_kelamin) === 'P';
+
+            return match ($pendidikan) {
+                'SMA'   => $wanita ? 'SMA_P' : 'SMA_L',
+                'SMK'   => 'SMK',
+                'D3'    => $wanita ? 'D3_P' : 'D3_L',
+                default => 'SARJANA',
             };
         }
 
@@ -644,7 +673,7 @@ class ScoringEngineService
                     && $this->scoreConsistency($userId, $sesiTesId, $alatTesId, $kelompokSegmen)
             ),
             'forced_choice_rollup' => $this->scoreForcedChoiceRollup($userId, $sesiTesId, $alatTesId, $kelompokSegmen),
-            'grid'                 => $this->scoreGrid($userId, $sesiTesId, $alatTesId),
+            'grid'                 => $this->scoreGrid($userId, $sesiTesId, $alatTesId, $kelompokSegmen),
             default                => throw new \InvalidArgumentException(
                 "pola_skoring '{$alatTes->pola_skoring}' tidak dikenal untuk alat tes '{$alatTes->kode}'."
             ),

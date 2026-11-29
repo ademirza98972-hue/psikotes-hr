@@ -62,7 +62,7 @@ if (! function_exists('klasifikasi_iq')) {
 if (! function_exists('kategori_subtes_ist')) {
     /**
      * Kategori SW subtes IST, patokan IST_Norma_Usia.xls: ≤80 Sangat Rendah, ≤94 Rendah,
-     * ≤99 Sedang + ≤104 Cukup (digabung jadi C), ≤118 Tinggi, sisanya Sangat Tinggi.
+     * ≤99 Sedang (S), ≤104 Cukup (C), ≤118 Tinggi, sisanya Sangat Tinggi. Label: label_kategori_subtes_ist().
      */
     function kategori_subtes_ist(float $sw): string
     {
@@ -70,6 +70,7 @@ if (! function_exists('kategori_subtes_ist')) {
             $sw <= 0   => '',
             $sw <= 80  => 'SR',
             $sw <= 94  => 'R',
+            $sw <= 99  => 'S',
             $sw <= 104 => 'C',
             $sw <= 118 => 'T',
             default    => 'ST',
@@ -164,5 +165,116 @@ if (! function_exists('faktor_papi')) {
             'F' => ['DUKUNGAN_ATASAN', 'Dukungan terhadap atasan', 'Ketaatan'],
             'W' => ['TAAT_ATURAN', 'Kebutuhan taat pada aturan dan pengarahan', 'Ketaatan'],
         ];
+    }
+}
+
+if (! function_exists('daftar_pendidikan')) {
+    /**
+     * Pilihan pendidikan terakhir peserta (nilai tersimpan => label). Dipakai memilih norma
+     * Kraepelin otomatis (lihat ScoringEngineService::kelompokSegmen).
+     */
+    function daftar_pendidikan(): array
+    {
+        return [
+            'SMA' => 'SMA / MA',
+            'SMK' => 'SMK / STM / SMEA',
+            'D3'  => 'D1 / D2 / D3',
+            'S1'  => 'D4 / S1',
+            'S2'  => 'S2 / S3',
+        ];
+    }
+}
+
+if (! function_exists('nama_kelompok_norma')) {
+    /** Nama kelompok norma yang mudah dibaca (kolom tabel norma & laporan). */
+    function nama_kelompok_norma(string $kelompok): string
+    {
+        return match (true) {
+            (bool) preg_match('/^USIA_(\d+)_(\d+)$/', $kelompok, $m) => $m[1] === $m[2] ? "Usia {$m[1]}" : "Usia {$m[1]}–{$m[2]}",
+            $kelompok === '1' => 'Mahasiswa pria',
+            $kelompok === '2' => 'Mahasiswa wanita',
+            $kelompok === '3' => 'Dewasa pria',
+            $kelompok === '4' => 'Dewasa wanita',
+            $kelompok === 'default' => 'Semua peserta',
+            $kelompok === 'SMA_L' => 'SMA pria',
+            $kelompok === 'SMA_P' => 'SMA wanita',
+            $kelompok === 'SMK' => 'SMK',
+            $kelompok === 'D3_L' => 'Diploma pria',
+            $kelompok === 'D3_P' => 'Diploma wanita',
+            $kelompok === 'SARJANA' => 'Sarjana',
+            default => "Kelompok {$kelompok}",
+        };
+    }
+}
+
+if (! function_exists('label_kategori_subtes_ist')) {
+    /** Label kode kategori_subtes_ist() sesuai IST_Norma_Usia.xls (W27). */
+    function label_kategori_subtes_ist(string $kode): string
+    {
+        return ['SR' => 'Sangat Rendah', 'R' => 'Rendah', 'S' => 'Sedang', 'C' => 'Cukup', 'T' => 'Tinggi', 'ST' => 'Sangat Tinggi'][$kode] ?? '-';
+    }
+}
+
+if (! function_exists('dominasi_ist')) {
+    /**
+     * Dominasi cara berpikir, IST_Norma_Usia.xls (W38): (SW GE + SW RA) dibanding (SW AN + SW ZR);
+     * selisih ≤ 10 Seimbang, selebihnya Eksak bila GE+RA lebih besar, Non Eksak bila sebaliknya.
+     */
+    function dominasi_ist(float $ge, float $ra, float $an, float $zr): string
+    {
+        $eksak = $ge + $ra;
+        $nonEksak = $an + $zr;
+
+        return match (true) {
+            abs($eksak - $nonEksak) <= 10 => 'Seimbang',
+            $eksak > $nonEksak => 'Eksak',
+            default => 'Non Eksak',
+        };
+    }
+}
+
+if (! function_exists('daftar_rekomendasi')) {
+    /** Rekomendasi baku HR di laporan hasil tes: nilai tersimpan => [label, varian badge]. */
+    function daftar_rekomendasi(): array
+    {
+        return [
+            'disarankan'       => ['Disarankan', 'success'],
+            'dipertimbangkan'  => ['Dipertimbangkan', 'warning'],
+            'tidak_disarankan' => ['Tidak disarankan', 'danger'],
+        ];
+    }
+}
+
+if (! function_exists('nama_bagian_laporan')) {
+    /** Nama bagian laporan yang dipahami HR untuk satu alat tes (array hasil_alat_tes). */
+    function nama_bagian_laporan(array $alat): string
+    {
+        $nama = strtoupper($alat['nama_alat_tes'] ?? '');
+
+        return match (true) {
+            str_contains($nama, 'IST') => 'Kemampuan Umum',
+            str_contains($nama, 'EPPS') => 'Kepribadian',
+            ($alat['format_dasar'] ?? '') === 'Grid' => 'Sikap Kerja',
+            str_contains($nama, 'PAPI') => 'Gaya Kerja',
+            default => $alat['nama_alat_tes'] ?? 'Hasil Tes',
+        };
+    }
+}
+
+if (! function_exists('label_klasifikasi_iq')) {
+    /** Klasifikasi IQ dalam bahasa Indonesia untuk laporan HR (batas sama dengan klasifikasi_iq()). */
+    function label_klasifikasi_iq(float $iq): string
+    {
+        return [
+            '-' => '-',
+            'Mentally Defective' => 'Sangat Rendah',
+            'Borderline' => 'Batas Bawah',
+            'Low Average (Di Bawah Rata-rata)' => 'Di Bawah Rata-rata',
+            'Average (Rata-rata)' => 'Rata-rata',
+            'High Average (Di Atas Rata-rata)' => 'Di Atas Rata-rata',
+            'Superior' => 'Superior',
+            'Very Superior' => 'Sangat Superior',
+            'Genius' => 'Genius',
+        ][klasifikasi_iq($iq)];
     }
 }

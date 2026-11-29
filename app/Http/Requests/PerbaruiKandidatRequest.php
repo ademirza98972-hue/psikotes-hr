@@ -52,7 +52,7 @@ class PerbaruiKandidatRequest extends FormRequest
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'no_hp' => ['required', 'string', 'max:30'],
             'jenis_kelamin' => ['required', 'in:L,P'],
-            'pendidikan_terakhir' => ['required', 'string', 'max:255'],
+            'pendidikan_terakhir' => ['required', 'in:' . implode(',', array_keys(daftar_pendidikan()))],
             'tanggal_lahir' => ['nullable', 'date'],
             'nik_kandidat' => ['required', 'string', 'digits:16'],
         ];
@@ -62,6 +62,7 @@ class PerbaruiKandidatRequest extends FormRequest
     {
         return [
             'required' => ':attribute wajib diisi.',
+            'in' => ':attribute tidak valid.',
             'email' => 'Format :attribute tidak valid.',
             'unique' => ':attribute sudah dipakai akun lain (termasuk yang ada di Data Terhapus).',
             'min' => ':attribute minimal :min karakter.',

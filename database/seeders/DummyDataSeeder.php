@@ -121,11 +121,11 @@ class DummyDataSeeder extends Seeder
 
         // Pendidikan bervariasi
         $listPendidikan = [
-            'SMA/SMK',
+            'SMA',
             'D3',
             'S1',
             'S2',
-            'SMA/SMK',
+            'SMK',
             'D3',
             'S1',
             'S2',

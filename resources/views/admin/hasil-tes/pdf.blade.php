@@ -118,17 +118,24 @@
                 <td class="label-cell">Tujuan Tes</td>
                 <td>{{ $hasilTes['tujuan_tes'] }}</td>
             </tr>
+            <tr>
+                <td class="label-cell">Usia Saat Tes</td>
+                <td>{{ ($hasilTes['usia'] ?? null) !== null ? $hasilTes['usia'] . ' tahun' : '—' }}</td>
+                <td class="label-cell">Pendidikan</td>
+                <td>{{ $hasilTes['pendidikan'] ?? '—' }}</td>
+            </tr>
         </table>
     </div>
 
     {{-- RINGKASAN ALAT TES --}}
     <div class="container-formal">
-        <div class="section-title">RINGKASAN ALAT TES</div>
+        @php $sorotan = collect($hasilTes['ringkasan'] ?? [])->pluck('sorotan', 'bagian'); @endphp
+        <div class="section-title">HASIL UTAMA</div>
         <table>
-            <thead class="th-row"><tr class="text-left"><th>Alat Tes</th><th>Format Dasar</th><th>Durasi Aktual</th></tr></thead>
+            <thead class="th-row"><tr class="text-left"><th>Bagian</th><th>Alat Tes</th><th>Hasil Utama</th></tr></thead>
             <tbody>
                 @forelse ($hasilTes['hasil_alat_tes'] as $alat)
-                <tr><td>{{ $alat['nama_alat_tes'] }}</td><td>{{ $alat['format_dasar'] }}</td><td>{{ $alat['durasi_pengerjaan_aktual'] }}</td></tr>
+                <tr><td><strong>{{ nama_bagian_laporan($alat) }}</strong></td><td>{{ $alat['nama_alat_tes'] }}</td><td>{{ $sorotan[nama_bagian_laporan($alat)] ?? '—' }}</td></tr>
                 @empty
                 <tr><td colspan="3" style="color:#999; font-style:italic;">Belum ada hasil tes</td></tr>
                 @endforelse
@@ -225,7 +232,7 @@
     {{-- HASIL PER INSTRUMEN --}}
     @foreach ($hasilTes['hasil_alat_tes'] as $index => $alatTes)
         <div class="container-formal">
-            <div class="sub-title">{{ $index + 1 }}. {{ $alatTes['nama_alat_tes'] }} &ndash; {{ $alatTes['format_dasar'] }}</div>
+            <div class="sub-title">{{ $index + 1 }}. {{ nama_bagian_laporan($alatTes) }} &ndash; {{ $alatTes['nama_alat_tes'] }}</div>
 
             {{-- EPPS: Psikogram per kelompok --}}
             @if (str_contains(strtoupper($alatTes['nama_alat_tes']), 'EPPS') && is_array($alatTes['skor_ringkas']) && count($alatTes['skor_ringkas']) > 0)

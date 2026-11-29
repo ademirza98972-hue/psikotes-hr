@@ -23,7 +23,7 @@ class PerbaruiDataKaryawanRequest extends FormRequest
             'nama_karyawan'       => ['required', 'string', 'max:255'],
             'jenis_kelamin'       => ['required', 'in:L,P'],
             'tanggal_lahir'       => ['required', 'date'],
-            'pendidikan_terakhir' => ['nullable', 'string', 'max:255'],
+            'pendidikan_terakhir' => ['nullable', 'in:' . implode(',', array_keys(daftar_pendidikan()))],
             'departemen_id'       => ['required', 'integer', 'exists:departemen,id'],
             'posisi_id'           => ['required', 'integer', 'exists:posisi,id'],
             'email'               => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
@@ -35,6 +35,7 @@ class PerbaruiDataKaryawanRequest extends FormRequest
     {
         return [
             'required' => ':attribute wajib diisi.',
+            'in' => ':attribute tidak valid.',
             'unique'   => ':attribute sudah dipakai akun lain (termasuk yang ada di Data Terhapus).',
             'exists'   => ':attribute tidak valid.',
             'max'      => ':attribute maksimal :max karakter.',

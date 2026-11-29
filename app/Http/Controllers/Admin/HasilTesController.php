@@ -100,6 +100,10 @@ class HasilTesController extends Controller
             'tanggal_cetak'      => now()->toDateString(),
             'tanggal_pengerjaan' => $pesertaSesi?->tanggal_pengerjaan,
             'catatan_hr'         => $pesertaSesi?->catatan_hr,
+            'rekomendasi_hr'     => $pesertaSesi?->rekomendasi_hr,
+            'pendidikan'         => daftar_pendidikan()[$user->dataKaryawan?->pendidikan_terakhir ?? $user->profilKandidat?->pendidikan_terakhir ?? ''] ?? null,
+            'usia'               => ($lahir = $user->dataKaryawan?->tanggal_lahir ?? $user->profilKandidat?->tanggal_lahir)
+                ? (int) \Carbon\Carbon::parse($lahir)->diffInYears($pesertaSesi?->tanggal_pengerjaan ?? now()) : null,
             'status_pengerjaan'  => $pesertaSesi->status_pengerjaan,
             'peserta_id'         => $pesertaId,
             'hasil_alat_tes'     => [],
@@ -134,10 +138,14 @@ class HasilTesController extends Controller
                 'format_dasar'             => $alatTes->format_dasar,
                 'durasi_pengerjaan_aktual' => '—',
                 'skor_ringkas'             => $skorRingkas,
-                // Kelompok norma yang dipakai saat skoring (IST: usia pada tanggal tes)
-                'kelompok_norma'           => $alatTes->kode === 'IST'
+                // Kelompok norma yang dipakai saat skoring (IST: usia; EPPS: usia + jenis kelamin; Kraepelin: pendidikan)
+                'kelompok_norma'           => $alatTes->kode === 'IST' || in_array($alatTes->pola_skoring, ['grid', 'forced_choice'], true)
                     ? app(\App\Services\ScoringEngineService::class)->kelompokSegmen(
                         $user, $alatTes, $pesertaSesi?->tanggal_pengerjaan ? \Carbon\Carbon::parse($pesertaSesi->tanggal_pengerjaan) : null)
+                    : null,
+                'catatan_norma'            => $alatTes->pola_skoring === 'grid'
+                    && ! isset(daftar_pendidikan()[$user->dataKaryawan?->pendidikan_terakhir ?? $user->profilKandidat?->pendidikan_terakhir ?? ''])
+                    ? 'Pendidikan peserta belum diisi atau belum dipilih dari daftar, dipakai norma Sarjana (bawaan). Lengkapi data peserta lalu hitung ulang.'
                     : null,
             ];
 
@@ -260,26 +268,33 @@ class HasilTesController extends Controller
         PesertaSesiTes::where('sesi_tes_id', $sesiId)
             ->where('user_id', $pesertaId)
             ->firstOrFail()
-            ->update(['catatan_hr' => $request->input('catatan_hr')]);
+            ->update($request->only('catatan_hr', 'rekomendasi_hr'));
 
         return redirect()
             ->route('admin.hasil-tes.detail', [$sesiId, $pesertaId])
-            ->with($this::FLASH_SUCCESS, 'Catatan HR berhasil disimpan.');
+            ->with($this::FLASH_SUCCESS, 'Kesimpulan & rekomendasi berhasil disimpan.');
     }
 
     /**
-     * Ringkasan evaluasi per alat tes, disusun dari skor yang benar-benar dimiliki peserta
-     * (bukan teks baku). Kesimpulan akhir tetap ditulis HR/psikolog.
+     * Ringkasan evaluasi per bagian laporan, berbahasa awam untuk tim HR (tanpa angka teknis).
+     * Tiap item: bagian (nama HR), sorotan (1 frasa), teks (1–3 kalimat). Kesimpulan akhir tetap ditulis HR/psikolog.
+     *
+     * @return list<array{bagian: string, sorotan: string, teks: string}>
      */
     protected function susunRingkasan(array $hasilAlatPeserta): array
     {
-        $kalimat = [];
+        $hasil = [];
         $daftar = fn (array $x) => count($x) > 1
             ? implode(', ', array_slice($x, 0, -1)) . ' dan ' . end($x)
             : ($x[0] ?? '');
+        $belumLengkap = fn (string $bagian, int $terjawab, int $total) => [
+            'bagian' => $bagian, 'sorotan' => 'Belum lengkap',
+            'teks' => "Hanya {$terjawab} dari {$total} soal terjawab, sehingga hasil belum dapat ditafsirkan. Periksa kelengkapan pengerjaan.",
+        ];
 
         foreach ($hasilAlatPeserta as $alat) {
             $nama = $alat['nama_alat_tes'] ?? '';
+            $bagian = nama_bagian_laporan($alat);
             $skor = collect($alat['skor_ringkas'] ?? [])
                 ->keyBy(fn ($s) => trim(explode(' - ', $s['dimensi'] ?? '')[0]));
             if ($skor->isEmpty()) {
@@ -290,65 +305,77 @@ class HasilTesController extends Controller
                 // Kontrol EPPS.xls: total skor 15 kebutuhan harus 210
                 $total = (int) $skor->except('con')->sum(fn ($s) => (float) $s['skor_mentah']);
                 if ($total !== 210) {
-                    $kalimat[] = "EPPS: hanya {$total} dari 210 soal terskor — hasil belum dapat ditafsirkan, periksa kelengkapan pengerjaan.";
+                    $hasil[] = $belumLengkap($bagian, $total, 210);
                     continue;
                 }
-                $label = fn ($kode) => FormatHasilEppsService::NAMA_KEBUTUHAN[$kode][0] ?? $kode;
+                $label = fn ($kode) => strtolower(FormatHasilEppsService::NAMA_KEBUTUHAN[$kode][0] ?? $kode);
                 $tinggi = $skor->filter(fn ($s, $k) => $k !== 'con' && in_array($s['kategori'], ['Tinggi', 'Sangat Tinggi']))
                     ->sortByDesc('skor_skala')->keys()->map($label)->all();
                 $rendah = $skor->filter(fn ($s, $k) => $k !== 'con' && in_array($s['kategori'], ['Rendah', 'Sangat Rendah']))
                     ->sortBy('skor_skala')->keys()->map($label)->all();
+                $con = $skor->get('con');
+                $kurangKonsisten = $con && in_array($con['kategori'], ['Rendah', 'Sangat Rendah']);
 
-                $teks = 'EPPS: ' . ($tinggi ? 'kebutuhan menonjol pada ' . $daftar($tinggi) . '. ' : 'tidak ada kebutuhan yang menonjol. ')
-                    . ($rendah ? 'Kebutuhan rendah pada ' . $daftar($rendah) . '. ' : '')
-                    . (count($tinggi) + count($rendah) < 15 ? 'Kebutuhan lainnya berada pada taraf sedang.' : '');
-                if ($con = $skor->get('con')) {
-                    $teks .= ' Konsistensi jawaban ' . (int) $con['skor_mentah'] . ' dari 15 (' . ($con['kategori'] ?? '-') . ')'
-                        . (in_array($con['kategori'], ['Rendah', 'Sangat Rendah']) ? ' — hasil EPPS perlu ditafsirkan dengan hati-hati.' : '.');
-                }
-                $kalimat[] = $teks;
+                $hasil[] = [
+                    'bagian' => $bagian,
+                    'sorotan' => $tinggi ? 'Menonjol pada ' . $tinggi[0] : 'Kebutuhan seimbang',
+                    'teks' => ($tinggi ? 'Kebutuhan yang menonjol: ' . $daftar($tinggi) . '. ' : 'Tidak ada kebutuhan yang menonjol. ')
+                        . ($rendah ? 'Kebutuhan yang rendah: ' . $daftar($rendah) . '. ' : '')
+                        . ($con ? ($kurangKonsisten ? 'Jawaban kurang konsisten, hasil perlu ditafsirkan dengan hati-hati.' : 'Jawaban konsisten.') : ''),
+                ];
             } elseif (str_contains(strtoupper($nama), 'IST')) {
-                $aspek = ['SE' => 'penalaran praktis (SE)', 'WA' => 'pemahaman kata (WA)', 'AN' => 'fleksibilitas berpikir (AN)',
-                    'GE' => 'abstraksi verbal (GE)', 'RA' => 'berhitung praktis (RA)', 'ZR' => 'berpikir induktif-numerik (ZR)',
-                    'FA' => 'visualisasi bentuk (FA)', 'WU' => 'kemampuan ruang (WU)', 'ME' => 'daya ingat (ME)'];
-                $kat = fn ($kode) => kategori_subtes_ist((float) ($skor->get($kode)['skor_skala'] ?? 0));
-                $kuat = collect($aspek)->filter(fn ($n, $k) => in_array($kat($k), ['T', 'ST']))->values()->all();
-                $lemah = collect($aspek)->filter(fn ($n, $k) => in_array($kat($k), ['SR', 'R']))->values()->all();
-                $iq = (float) ($skor->get('IQ')['skor_skala'] ?? 0);
+                $aspek = ['SE' => 'penalaran praktis', 'WA' => 'pemahaman kata', 'AN' => 'fleksibilitas berpikir',
+                    'GE' => 'abstraksi verbal', 'RA' => 'berhitung praktis', 'ZR' => 'berpikir dengan angka',
+                    'FA' => 'membayangkan bentuk', 'WU' => 'kemampuan ruang', 'ME' => 'daya ingat'];
+                $sw = fn ($kode) => (float) ($skor->get($kode)['skor_skala'] ?? 0);
+                $kuat = collect($aspek)->filter(fn ($n, $k) => in_array(kategori_subtes_ist($sw($k)), ['T', 'ST']))->values()->all();
+                $lemah = collect($aspek)->filter(fn ($n, $k) => in_array(kategori_subtes_ist($sw($k)), ['SR', 'R']))->values()->all();
+                $iq = $sw('IQ');
 
-                $kalimat[] = 'IST: IQ ' . number_format($iq, 0) . ' (' . klasifikasi_iq($iq) . ').'
-                    . ($kuat ? ' Aspek kuat: ' . $daftar($kuat) . '.' : '')
-                    . ($lemah ? ' Aspek yang perlu dikembangkan: ' . $daftar($lemah) . '.' : '');
+                $hasil[] = [
+                    'bagian' => $bagian,
+                    'sorotan' => 'IQ ' . number_format($iq, 0) . ' · ' . label_klasifikasi_iq($iq),
+                    'teks' => 'Cara berpikir ' . strtolower(dominasi_ist($sw('GE'), $sw('RA'), $sw('AN'), $sw('ZR'))) . '.'
+                        . ($kuat ? ' Kuat pada ' . $daftar($kuat) . '.' : '')
+                        . ($lemah ? ' Perlu dikembangkan: ' . $daftar($lemah) . '.' : ''),
+                ];
             } elseif (($alat['format_dasar'] ?? '') === 'Grid') {
-                $angka = fn ($kode) => str_replace('.', ',', rtrim(rtrim(number_format((float) ($skor[$kode]['skor_skala'] ?? 0), 2, '.', ''), '0'), '.'));
                 $kat = fn ($kode) => strtolower($skor[$kode]['kategori'] ?? '-');
                 $kosong = collect($alat['grid_chart'] ?? [])->where('benar', 0)->count();
-                $kalimat[] = 'Kraepelin: kecepatan kerja ' . $kat('KECEPATAN') . ' (rata-rata ' . $angka('KECEPATAN') . ' benar per kolom), '
-                    . 'ketelitian ' . $kat('KETELITIAN') . ' (' . $angka('KETELITIAN') . ' salah/terlampaui), '
-                    . 'keajegan ' . $kat('KEAJEGAN') . ' (simpangan ' . $angka('KEAJEGAN') . '), '
-                    . 'ketahanan ' . $kat('KETAHANAN') . ' (tren ' . (($alat['grid_hanker']['delta'] ?? 0) < 0 ? 'menurun' : 'meningkat') . ' ' . $angka('KETAHANAN') . ').'
-                    . ($kosong ? " Terdapat {$kosong} kolom tanpa jawaban benar — perhatikan saat menafsirkan." : '');
+                $hasil[] = [
+                    'bagian' => $bagian,
+                    'sorotan' => 'Kecepatan ' . $kat('KECEPATAN') . ', ketelitian ' . $kat('KETELITIAN'),
+                    'teks' => 'Kecepatan kerja ' . $kat('KECEPATAN') . ', ketelitian ' . $kat('KETELITIAN')
+                        . ', keajegan ' . $kat('KEAJEGAN') . ', dan ketahanan ' . $kat('KETAHANAN') . '. '
+                        . 'Prestasi kerja cenderung ' . (($alat['grid_hanker']['delta'] ?? 0) < 0 ? 'menurun' : 'meningkat') . ' menjelang akhir tes.'
+                        . ($kosong ? " Ada {$kosong} lajur tanpa jawaban benar, perlu diperhatikan." : ''),
+                ];
             } elseif (str_contains(strtoupper($nama), 'PAPIKOSTIK')) {
                 $kelompok = ['ARAH_KERJA', 'KEPEMIMPINAN', 'AKTIVITAS', 'PERGAULAN', 'GAYA_KERJA', 'SIFAT', 'KETAATAN'];
-                $top = $skor->except($kelompok)->sortByDesc(fn ($s) => (float) $s['skor_mentah'])->take(3)
-                    ->map(fn ($s) => trim(explode(' - ', $s['dimensi'])[1] ?? $s['dimensi']) . ' (' . (int) $s['skor_mentah'] . ')')
-                    ->values()->all();
                 // Kontrol Papi Kostick.xls: total 20 faktor harus 90 (45 atas + 45 bawah)
                 $total = (int) $skor->except($kelompok)->sum(fn ($s) => (float) $s['skor_mentah']);
-                $kalimat[] = $total === 90
-                    ? 'PAPI Kostick: kecenderungan paling kuat pada ' . $daftar($top) . '.'
-                    : "PAPI Kostick: hanya {$total} dari 90 soal terskor — hasil belum dapat ditafsirkan, periksa kelengkapan pengerjaan.";
+                if ($total !== 90) {
+                    $hasil[] = $belumLengkap($bagian, $total, 90);
+                    continue;
+                }
+                $top = $skor->except($kelompok)->sortByDesc(fn ($s) => (float) $s['skor_mentah'])->take(3)
+                    ->map(fn ($s) => strtolower(trim(explode(' - ', $s['dimensi'])[1] ?? $s['dimensi'])))->values()->all();
+                $hasil[] = [
+                    'bagian' => $bagian,
+                    'sorotan' => ucfirst($top[0] ?? '-'),
+                    'teks' => 'Kecenderungan paling kuat pada ' . $daftar($top) . '.',
+                ];
             } elseif ($iq = $skor->get('IQ')) {
                 $nilai = (float) ($iq['skor_skala'] ?? 0);
-                $kalimat[] = $nama . ': IQ ' . number_format($nilai, 0) . ' (' . klasifikasi_iq($nilai) . ').';
+                $hasil[] = ['bagian' => $bagian, 'sorotan' => 'IQ ' . number_format($nilai, 0) . ' · ' . label_klasifikasi_iq($nilai), 'teks' => ''];
             }
         }
 
-        return $kalimat;
+        return $hasil;
     }
 
     /** Label level_dimensi yang setara skala psikogram R/K/C/B/BS. */
-    private const KATEGORI_PSIKOGRAM = ['rendah' => 'R', 'kurang' => 'K', 'cukup' => 'C', 'baik' => 'B', 'baik sekali' => 'BS'];
+    private const KATEGORI_PSIKOGRAM = ['rendah' => 'R', 'kurang sekali' => 'R', 'kurang' => 'K', 'cukup' => 'C', 'sedang' => 'C', 'baik' => 'B', 'baik sekali' => 'BS'];
 
     /**
      * Psikogram per bidang laporan. Kategori diambil dari level yang sudah ditetapkan saat skoring

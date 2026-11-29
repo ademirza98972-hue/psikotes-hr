@@ -294,8 +294,11 @@
                         </template>
                     </x-ui.select>
                 </x-ui.field>
-                <x-ui.field label="Pendidikan terakhir (opsional)" for="f-pend" error="pendidikan_terakhir" class="sm:col-span-2">
-                    <x-ui.input id="f-pend" name="pendidikan_terakhir" maxlength="255" x-model="form.pendidikan_terakhir" placeholder="Contoh: S1 Teknik Informatika" />
+                <x-ui.field label="Pendidikan terakhir" description="Dipakai memilih norma Kraepelin." for="f-pend" error="pendidikan_terakhir" class="sm:col-span-2">
+                    <x-ui.select id="f-pend" name="pendidikan_terakhir" x-model="form.pendidikan_terakhir">
+                        <option value="">Belum diisi</option>
+                        @foreach (daftar_pendidikan() as $nilai => $label)<option value="{{ $nilai }}">{{ $label }}</option>@endforeach
+                    </x-ui.select>
                 </x-ui.field>
             </fieldset>
 

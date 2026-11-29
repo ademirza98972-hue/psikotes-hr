@@ -70,4 +70,18 @@ class HasilTesHalamanTest extends TestCase
             ->assertRedirect(route('admin.hasil-tes.detail', [$p->sesi_tes_id, $p->user_id]));
         $this->assertSame('Disarankan lanjut wawancara.', $p->fresh()->catatan_hr);
     }
+
+    public function test_simpan_rekomendasi_baku_dan_tampil_di_laporan(): void
+    {
+        $this->actingAs($this->admin());
+        $p = PesertaSesiTes::where('status_pengerjaan', 'Selesai')->firstOrFail();
+        $url = "/admin/hasil-tes/{$p->sesi_tes_id}/{$p->user_id}";
+
+        $this->post("{$url}/catatan", ['rekomendasi_hr' => 'asal'])->assertSessionHasErrors('rekomendasi_hr');
+        $this->post("{$url}/catatan", ['rekomendasi_hr' => 'dipertimbangkan', 'catatan_hr' => 'Perlu wawancara lanjutan.'])->assertRedirect();
+        $this->assertSame('dipertimbangkan', $p->fresh()->rekomendasi_hr);
+
+        $this->get($url)->assertOk()->assertSee('Dipertimbangkan')->assertSee('Kesimpulan &amp; Rekomendasi', false);
+        $this->get("{$url}/print")->assertOk()->assertSee('Rekomendasi:')->assertSee('Perlu wawancara lanjutan.');
+    }
 }

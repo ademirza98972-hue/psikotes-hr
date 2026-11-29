@@ -89,8 +89,12 @@
                 </div>
                 <div class="grid gap-2">
                     <x-ui.label for="pendidikan_terakhir">Pendidikan terakhir</x-ui.label>
-                    <x-ui.input id="pendidikan_terakhir" name="pendidikan_terakhir" value="{{ old('pendidikan_terakhir') }}" required
-                                placeholder="Contoh: S1 Teknik Informatika" class="h-10!" :aria-invalid="$field('pendidikan_terakhir')" />
+                    <x-ui.select id="pendidikan_terakhir" name="pendidikan_terakhir" required class="h-10!" :aria-invalid="$field('pendidikan_terakhir')">
+                        <option value="" disabled @selected(! old('pendidikan_terakhir'))>Pilih pendidikan terakhir</option>
+                        @foreach (daftar_pendidikan() as $nilai => $label)
+                            <option value="{{ $nilai }}" @selected(old('pendidikan_terakhir') === $nilai)>{{ $label }}</option>
+                        @endforeach
+                    </x-ui.select>
                     @error('pendidikan_terakhir')<p class="text-sm text-destructive">{{ $message }}</p>@enderror
                 </div>
             </div>

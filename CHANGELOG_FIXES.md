@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #52 — Data aplikasi berisi data uji asal ("aw222", "Udinkers", sesi "(Claude)", alat tes "SDF") dan tidak ada hasil tes contoh yang layak
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `database/seeders/DataDemoSeeder.php` (baru), `database/seeders/DatabaseSeeder.php`, `DummyDataSeeder.php` & `DummyHasilTesSeeder.php` (dihapus), `tests/Feature/SmokeSemuaHalamanTest.php` (baru), `SeederCekTest.php`, `LaporanTanpaIstilahInternalTest.php`, `PsikogramHasilTesTest.php`, `PenggunaAdminHalamanTest.php` |
+| Masalah | 50 user (banyak nama asal: aw222, awd, oipol, testtt), 39 sesi (mis. "test krapelin", "Uji Tampilan EPPS (Claude)"), departemen "HR" ganda, posisi "awda33"/"tesedit", peran "tes"/"dept"/"ade saputra", 6 alat tes coba-coba (EKOP, SDF, jjjiajds). `DummyHasilTesSeeder` lama salah kelompok norma, hanya 4 kolom Kraepelin, ME nomor 172–176 saja. Beberapa test bergantung pada ID data lama (hasil-tes/69/7, 58/7, 11/31). |
+| Akar | Data hasil uji coba manual selama pengembangan tidak pernah dibersihkan; seeder dummy tidak mengikuti alur skoring terbaru. |
+| Fix | Seeder demo membersihkan data bisnis (kecuali Super Admin, bank soal, norma, dimensi) lalu membuat 9 departemen & 37 posisi perusahaan tambang (Operasional Tambang, Plant & Maintenance, HSE, Pelabuhan & Shipping, dst.), 31 karyawan (ID `JGyy0nnn`, NIK format KTP Kalsel), 24 kandidat (aktif/menunggu verifikasi/ditolak), 3 akun HR, 5 sesi (3 selesai, 1 aktif, 1 draft; tanggal relatif terhadap hari seeding). Jawaban dibangkitkan per "kemampuan" peserta (IST per subtes, EPPS/PAPI dengan kecenderungan per dimensi + jawaban ulang konsisten, Kraepelin 50 kolom dengan peluang salah sesuai norma) lalu diskor lewat `ScoringEngineService::dispatch` + `kelompokSegmen` (jalur yang sama dengan peserta asli). Email memakai domain `.test` karena reset password dikirim lewat SMTP. Test diubah agar mencari peserta dari data, bukan ID tetap. Smoke test baru: semua halaman admin (termasuk detail sesi/alat tes/soal) untuk Super Admin, Admin HR, HR Viewer; semua laporan detail/print/PDF; portal peserta. |
+| Verifikasi | Backup `storage/app/backup/sebelum-data-demo-2026-11-29.sql` (1,7 MB). Seeder 8 s; 20 peserta selesai, 960 baris skor, semua alat tes yang ditugaskan punya skor. Sebaran: IQ 80–132, Kraepelin ketelitian 0–22 kesalahan (Baik sekali s.d. Kurang sekali). Kata "claude" di dump DB: 0. Suite **90/90**. Percobaan pertama Kraepelin: peluang salah 7% → semua peserta "Kurang sekali" (39–67 salah); dikalibrasi ke 0,1–5%. |
+| Pelajaran | Seeder yang dipakai di test transaksi wajib DELETE, bukan TRUNCATE (TRUNCATE/ALTER = commit implisit di MySQL dan akan menghapus DB sungguhan). `php artisan tinker <file>` bisa menggantung; jalankan skrip PHP biasa dengan bootstrap app. Foto profil yatim di storage tidak dihapus seeder (perlu dihapus manual, lihat Fix #51). |
+| Log Keyword | data demo, DataDemoSeeder, data dummy, data uji, hasil tes contoh, seeder, smoke test, presentasi |
+| Deploy | `php artisan db:seed --class=DataDemoSeeder` (sudah dijalankan di lokal; jalankan ulang H-1 presentasi agar tanggal sesi segar). |
+
+---
+
 ### Fix #51 — Gambar berat: foto profil ±1,5 MB per file, logo 422 KB, gambar soal PNG 300 dpi
 
 | Field | Detail |

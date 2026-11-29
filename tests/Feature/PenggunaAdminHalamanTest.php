@@ -36,9 +36,9 @@ class PenggunaAdminHalamanTest extends TestCase
     public function test_index_render_dan_tautan_lama_dialihkan(): void
     {
         $this->actingAs($this->super());
-        $staf = User::where('email', 'adminhr1@test.com')->firstOrFail();
+        $staf = User::where('email', 'rahmawati@jhonlin.test')->firstOrFail();
 
-        $this->get('/admin/pengguna-admin')->assertOk()->assertSee('Rina Astuti');
+        $this->get('/admin/pengguna-admin')->assertOk()->assertSee('Rahmawati Putri');
         $this->get('/admin/pengguna-admin?status=nonaktif')->assertOk();
         $this->get('/admin/pengguna-admin/tambah')->assertRedirect(route('admin.pengguna-admin.index', ['tambah' => 1]));
         $this->get("/admin/pengguna-admin/{$staf->id}/ubah")->assertRedirect(route('admin.pengguna-admin.index', ['ubah' => $staf->id]));
@@ -81,7 +81,7 @@ class PenggunaAdminHalamanTest extends TestCase
         $this->assertSame('Staf IT Uji', $it->fresh()->peran->nama_peran);
 
         // mengangkat orang lain
-        $hr = User::where('email', 'adminhr1@test.com')->firstOrFail();
+        $hr = User::where('email', 'rahmawati@jhonlin.test')->firstOrFail();
         $this->patch("/admin/pengguna-admin/{$hr->id}", ['name' => $hr->name, 'email' => $hr->email, 'peran_id' => $super->peran_id, 'status' => 'aktif'])
             ->assertSessionHasErrors('peran_id');
         $this->post('/admin/pengguna-admin', ['name' => 'X', 'email' => 'x@uji.test', 'password' => 'rahasia123', 'password_confirmation' => 'rahasia123',
@@ -99,7 +99,7 @@ class PenggunaAdminHalamanTest extends TestCase
     public function test_super_admin_tetap_bisa_mengelola_staf(): void
     {
         $this->actingAs($this->super());
-        $hr = User::where('email', 'adminhr1@test.com')->firstOrFail();
+        $hr = User::where('email', 'rahmawati@jhonlin.test')->firstOrFail();
 
         $this->patch("/admin/pengguna-admin/{$hr->id}", ['name' => $hr->name, 'email' => $hr->email, 'peran_id' => $this->idPeran('HR Viewer'), 'status' => 'nonaktif'])
             ->assertSessionHasNoErrors();

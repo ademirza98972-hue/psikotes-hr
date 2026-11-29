@@ -18,7 +18,6 @@ class DatabaseSeeder extends Seeder
             IzinSeeder::class,
             PeranSeeder::class,
             SuperAdminSeeder::class,
-            DummyDataSeeder::class,
             CfitSeeder::class,
             CfitSoalSeeder::class,
             CfitNormaSeeder::class,
@@ -34,6 +33,7 @@ class DatabaseSeeder extends Seeder
             ISTSeeder::class,
             IstNormaUsiaMudaSeeder::class,
             IstGambarSeeder::class,
+            DataDemoSeeder::class,
         ]);
     }
 }

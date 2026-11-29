@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #61 — HR Viewer bisa mengubah kesimpulan & rekomendasi; izin "Review hasil tes" berlabel "Belum dipakai"
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `app/Http/Requests/SimpanCatatanHasilTesRequest.php`, `resources/views/admin/hasil-tes/detail.blade.php`, `app/Http/Controllers/Admin/PeranController.php`, `resources/views/admin/peran/index.blade.php`, `tests/Feature/KesimpulanHasilTesIzinTest.php` (baru) |
+| Masalah | Form Kesimpulan & Rekomendasi di laporan bisa disimpan siapa pun yang boleh melihat hasil tes, termasuk HR Viewer (peran yang seharusnya hanya melihat). Izin `hasil_tes.review` ada di DB tetapi tidak mengatur apa pun, sehingga dialog Tambah/Ubah Peran menampilkan label "Belum dipakai". |
+| Akar | `SimpanCatatanHasilTesRequest::authorize()` selalu `true`; route hanya dilindungi `izin:hasil_tes.lihat`. |
+| Fix | Simpan kesimpulan mensyaratkan izin `hasil_tes.review` (Super Admin & Admin HR punya; HR Viewer tidak). Tanpa izin: panel tampil baca-saja (badge rekomendasi + catatan, atau "Belum diisi oleh Admin HR"). Mekanisme & label "Belum dipakai" dihapus; keterangan izin: "Mengisi kesimpulan & rekomendasi HR pada laporan". |
+| Verifikasi | Test: HR Viewer melihat catatan & rekomendasi tanpa tombol simpan, POST → 403 dan nilai tidak berubah; Admin HR bisa menyimpan. Suite **106/106**. |
+| Pelajaran | Setiap aksi tulis perlu izin sendiri, bukan menumpang izin lihat; izin yang tidak mengatur apa pun sebaiknya dipakai atau dihapus, jangan dibiarkan. |
+| Log Keyword | HR Viewer, kesimpulan rekomendasi, hasil_tes.review, Belum dipakai, izin review, simpanCatatan, authorize |
+| Deploy | `npm run build` (sudah di lokal). |
+
+---
+
 ### Fix #60 — Norma: tidak ada cara mengunduh norma yang dipakai; CSV hasil simpan Excel Indonesia ditolak saat import
 
 | Field | Detail |

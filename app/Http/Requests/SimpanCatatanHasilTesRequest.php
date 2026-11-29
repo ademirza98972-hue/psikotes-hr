@@ -6,9 +6,10 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class SimpanCatatanHasilTesRequest extends FormRequest
 {
+    /** Hanya pemegang izin review (Admin HR, Super Admin) yang mengisi kesimpulan; HR Viewer hanya melihat. */
     public function authorize(): bool
     {
-        return true;
+        return (bool) $this->user()?->hasIzin('hasil_tes.review');
     }
 
     public function rules(): array

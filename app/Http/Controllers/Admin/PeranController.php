@@ -137,18 +137,15 @@ class PeranController extends Controller
         'soal.tambah'              => ['Tambah soal', 'Menambah butir soal di Bank Soal.'],
         'soal.edit'                => ['Ubah soal', 'Mengubah butir soal dan kunci jawabannya.'],
         'soal.hapus'               => ['Hapus soal', 'Menghapus butir soal dari Bank Soal.'],
-        'hasil_tes.lihat'          => ['Lihat hasil tes', 'Laporan psikogram, cetak/unduh PDF, dan catatan HR.'],
+        'hasil_tes.lihat'          => ['Lihat hasil tes', 'Laporan psikogram serta cetak/unduh PDF.'],
         'hasil_tes.lihat_sensitif' => ['Lihat aspek sensitif', 'Bagian psikogram yang bersumber dari tes klinis.'],
-        'hasil_tes.review'         => ['Review hasil tes', 'Belum dipakai halaman mana pun.'],
+        'hasil_tes.review'         => ['Review hasil tes', 'Mengisi kesimpulan & rekomendasi HR pada laporan.'],
         'peran.kelola'             => ['Kelola peran & izin', 'Halaman ini. Selalu aktif untuk Super Admin.'],
         'pengguna_admin.kelola'    => ['Kelola admin & staff', 'Tambah, ubah, dan nonaktifkan akun pengelola.'],
         'departemen.kelola'        => ['Kelola departemen', 'Tambah, ubah, dan hapus departemen.'],
         'posisi.kelola'            => ['Kelola posisi', 'Tambah, ubah, dan hapus posisi.'],
         'data_terhapus.kelola'     => ['Kelola data terhapus', 'Memulihkan atau menghapus permanen data.'],
     ];
-
-    /** Izin yang ada di tabel tetapi belum mengatur apa pun. */
-    public const IZIN_BELUM_DIPAKAI = ['hasil_tes.review'];
 
     /** @return array<string, array{label:string, ikon:string, ket:string, izin:array}> urut seperti sidebar */
     protected function kelompokkanIzin(mixed $izin): array
@@ -166,7 +163,6 @@ class PeranController extends Controller
             $modul[$prefix] ??= ['label' => $label, 'ikon' => $ikon, 'ket' => $ket, 'izin' => []];
             $modul[$prefix]['izin'][] = [
                 'id' => (string) $item->id, 'kode' => $item->kode_izin, 'label' => $labelIzin, 'ket' => $ketIzin,
-                'belum_dipakai' => in_array($item->kode_izin, self::IZIN_BELUM_DIPAKAI, true),
             ];
         }
 

@@ -217,6 +217,16 @@
         <aside class="grid gap-5 lg:sticky lg:top-4">
             <x-ui.card>
                 <x-ui.card-header class="pt-6" title="Kesimpulan & Rekomendasi" description="Tampil di laporan cetak dan PDF." />
+                @if (! auth()->user()->hasIzin('hasil_tes.review'))
+                    {{-- Tanpa izin review (mis. HR Viewer): hanya melihat kesimpulan yang diisi Admin HR --}}
+                    <div class="grid gap-3 p-6 pt-2 text-sm">
+                        @if ($rekomendasi && isset(daftar_rekomendasi()[$rekomendasi]))
+                            @php [$labelRek, $varianRek] = daftar_rekomendasi()[$rekomendasi]; @endphp
+                            <x-ui.badge :variant="$varianRek" class="w-fit">{{ $labelRek }}</x-ui.badge>
+                        @endif
+                        <p class="whitespace-pre-line {{ $hasilTes['catatan_hr'] ? '' : 'text-muted-foreground' }}">{{ $hasilTes['catatan_hr'] ?: ($rekomendasi ? 'Tanpa catatan.' : 'Belum diisi oleh Admin HR.') }}</p>
+                    </div>
+                @else
                 <form method="POST" action="{{ route('admin.hasil-tes.simpanCatatan', [$sesi->id, $pesertaId]) }}" class="grid gap-4 p-6">
                     @csrf
                     <fieldset class="grid gap-2">
@@ -234,6 +244,7 @@
                     </x-ui.field>
                     <x-ui.button type="submit" class="w-full"><span class="material-symbols-outlined">save</span>Simpan kesimpulan</x-ui.button>
                 </form>
+                @endif
             </x-ui.card>
 
             @if ($logMencurigakan->isNotEmpty())

@@ -231,7 +231,6 @@
                                         <span class="min-w-0 flex-1 text-sm">
                                             <span class="flex flex-wrap items-center gap-1.5">
                                                 {{ $iz['label'] }}
-                                                @if ($iz['belum_dipakai'])<x-ui.badge variant="outline" class="text-[10px]">Belum dipakai</x-ui.badge>@endif
                                                 <x-ui.badge x-show="form.super && wajibSuper.includes('{{ $iz['id'] }}')" variant="warning" class="text-[10px]">Wajib</x-ui.badge>
                                             </span>
                                             <span class="block text-xs text-muted-foreground">{{ $iz['ket'] }}</span>

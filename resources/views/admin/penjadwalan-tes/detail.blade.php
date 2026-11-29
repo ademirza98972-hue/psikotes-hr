@@ -72,7 +72,7 @@
                 <x-ui.progress :value="$persen" />
                 <div class="flex flex-wrap gap-1">
                     @forelse ($sesi->alatTes as $alat)
-                        <x-ui.badge variant="outline" class="font-mono" title="{{ $alat->nama }}">{{ $alat->kode }}</x-ui.badge>
+                        <x-ui.badge variant="outline" title="{{ $alat->nama }}">{{ label_alat_tes($alat->kode) }}</x-ui.badge>
                     @empty
                         <x-ui.badge variant="warning">Belum ada alat tes</x-ui.badge>
                     @endforelse
@@ -104,7 +104,7 @@
                                 <x-ui.td>
                                     <div class="flex flex-wrap gap-1">
                                         @forelse ($p->alatTes as $alat)
-                                            <x-ui.badge variant="outline" class="font-mono">{{ $alat->kode }}</x-ui.badge>
+                                            <x-ui.badge variant="outline">{{ label_alat_tes($alat->kode) }}</x-ui.badge>
                                         @empty
                                             <span class="text-muted-foreground">–</span>
                                         @endforelse

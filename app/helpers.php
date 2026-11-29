@@ -278,3 +278,11 @@ if (! function_exists('label_klasifikasi_iq')) {
         ][klasifikasi_iq($iq)];
     }
 }
+
+if (! function_exists('label_alat_tes')) {
+    /** Nama singkat alat tes untuk chip/label yang dibaca HR & peserta (kode internal PAP/KRP kurang dikenal). */
+    function label_alat_tes(?string $kode): string
+    {
+        return ['PAP' => 'PAPI', 'KRP' => 'Kraepelin'][$kode] ?? (string) $kode;
+    }
+}

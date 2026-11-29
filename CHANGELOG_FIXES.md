@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #55 — Test meninggalkan "TEST_TRASH_DEPT" di Data Terhapus; chip alat tes memakai kode internal PAP/KRP
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `tests/Feature/DataTerhapusTest.php`, `app/helpers.php` (`label_alat_tes`), `resources/views/admin/{dashboard,hasil-tes/index,penjadwalan-tes/index,penjadwalan-tes/detail}.blade.php`, `resources/views/peserta/{dashboard,instruksi}.blade.php`, `database/seeders/{EppsSeeder,ISTSeeder}.php` |
+| Masalah | Setiap `php artisan test`, `DataTerhapusTest` membuat departemen "TEST_TRASH_DEPT" terhapus yang tertinggal permanen (badge Data Terhapus bertambah, terlihat saat demo). Chip alat tes di Hasil Tes, Penjadwalan, dashboard admin & peserta menampilkan kode "PAP"/"KRP" yang tidak dikenal HR/peserta. Kartu EPPS di Alat Tes "Belum ada deskripsi"; deskripsi IST salah ketik "intelegensi". |
+| Akar | Test tanpa `DatabaseTransactions` padahal menulis ke DB. Chip menampilkan `alat_tes.kode` mentah. |
+| Fix | `DatabaseTransactions` di `DataTerhapusTest`; baris sisa dihapus. Helper `label_alat_tes()` (PAP → PAPI, KRP → Kraepelin) dipakai di semua chip; chip disembunyikan di instruksi bila sama dengan nama tes. Deskripsi EPPS diisi, IST diperbaiki (seeder + DB). Halaman konfigurasi Alat Tes/Bank Soal tetap memakai kode. |
+| Verifikasi | Cek visual 30 halaman (Super Admin, HR Viewer, kandidat, karyawan, publik) dengan data demo. Setelah suite: departemen terhapus = 0. Suite **91/91**. |
+| Pelajaran | Setiap test yang menulis DB wajib `DatabaseTransactions` (test berjalan di DB lokal sungguhan). Perubahan data oleh user saat sesi berjalan (mis. posisi karyawan) jangan disangka bug — tanyakan dulu. |
+| Log Keyword | TEST_TRASH_DEPT, Data Terhapus badge, DatabaseTransactions, label_alat_tes, PAP, KRP, chip alat tes, deskripsi EPPS |
+| Deploy | `npm run build` (sudah di lokal). |
+
+---
+
 ### Fix #54 — Login peserta & admin saling menautkan; tamu di halaman admin dilempar ke login peserta
 
 | Field | Detail |

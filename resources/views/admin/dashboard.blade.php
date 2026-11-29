@@ -287,7 +287,7 @@
                                 <p class="hidden truncate text-sm text-muted-foreground md:block">{{ $h->sesiTes->nama_sesi }}</p>
                                 <div class="col-start-1 row-start-2 flex flex-wrap gap-1 pl-12 md:col-start-auto md:row-start-auto md:pl-0">
                                     @foreach ($h->alatTes as $at)
-                                        <x-ui.badge variant="outline" class="font-mono">{{ $at->kode }}</x-ui.badge>
+                                        <x-ui.badge variant="outline">{{ label_alat_tes($at->kode) }}</x-ui.badge>
                                     @endforeach
                                 </div>
                                 <span class="row-span-2 flex items-center justify-end gap-1 text-sm font-medium text-muted-foreground transition-colors group-hover:text-foreground md:row-span-1">

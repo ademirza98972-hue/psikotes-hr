@@ -138,7 +138,7 @@
                             @if ($sesi['daftar_alat_tes_ditugaskan'])
                                 <div class="flex flex-wrap gap-1.5">
                                     @foreach ($sesi['daftar_alat_tes_ditugaskan'] as $alat)
-                                        <x-ui.badge variant="outline" class="font-mono">{{ $alat }}</x-ui.badge>
+                                        <x-ui.badge variant="outline">{{ label_alat_tes($alat) }}</x-ui.badge>
                                     @endforeach
                                 </div>
                             @endif
@@ -182,7 +182,7 @@
                                 <span>{{ $tgl($sesi['tanggal_mulai']) }} – {{ $tgl($sesi['tanggal_selesai']) }}</span>
                                 @if ($sesi['departemen_terkait'])<span>{{ $sesi['departemen_terkait'] }}</span>@endif
                                 @foreach ($sesi['daftar_alat_tes_ditugaskan'] as $alat)
-                                    <x-ui.badge variant="outline" class="px-1.5 font-mono text-[11px]">{{ $alat }}</x-ui.badge>
+                                    <x-ui.badge variant="outline" class="px-1.5 text-[11px]">{{ label_alat_tes($alat) }}</x-ui.badge>
                                 @endforeach
                             </div>
                         </div>

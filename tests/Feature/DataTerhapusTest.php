@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class DataTerhapusTest extends TestCase
 {
+    use DatabaseTransactions;
+
     private function findSuperAdmin(): ?User
     {
         return User::where('email', 'superadmin@psikotes-hr.test')->first();

@@ -66,7 +66,9 @@
                 <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-green/10 text-sm font-semibold text-brand-green-deep">{{ $i + 1 }}</span>
                 <div class="min-w-0 flex-1 space-y-2">
                     <div class="flex flex-wrap items-center gap-2">
-                        <x-ui.badge variant="outline" class="font-mono">{{ $a['kode_alat_tes'] }}</x-ui.badge>
+                        @if (label_alat_tes($a['kode_alat_tes']) !== $a['nama_alat_tes'])
+                            <x-ui.badge variant="outline">{{ label_alat_tes($a['kode_alat_tes']) }}</x-ui.badge>
+                        @endif
                         <p class="text-sm font-semibold">{{ $a['nama_alat_tes'] }}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">

@@ -15,7 +15,7 @@ class EppsSeeder extends Seeder
             [
                 'nama' => 'EPPS (Edwards Personal Preference Schedule)',
                 'kategori' => null,
-                'deskripsi' => null,
+                'deskripsi' => 'Inventori kepribadian 225 pasang pernyataan untuk mengukur 15 kebutuhan psikologis, dilengkapi skor konsistensi jawaban.',
                 'format_dasar' => 'Forced Choice',
                 'durasi_total_menit' => null,
                 'batas_waktu_per_soal_aktif' => false,

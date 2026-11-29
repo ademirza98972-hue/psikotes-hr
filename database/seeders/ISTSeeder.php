@@ -55,7 +55,7 @@ class ISTSeeder extends Seeder
             [
                 'nama'              => 'IST (Intelligenz Struktur Test)',
                 'kategori'          => 'kognitif',
-                'deskripsi'         => 'Tes intelegensi 9 subtes mengukur struktur kemampuan intelektual.',
+                'deskripsi'         => 'Tes inteligensi 9 subtes yang mengukur struktur kemampuan intelektual dan menghasilkan IQ.',
                 'format_dasar'      => 'Mixed',
                 'pola_skoring'      => 'kognitif',
                 'durasi_total_menit' => 90,

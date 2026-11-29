@@ -137,7 +137,7 @@
 
                     <div class="flex flex-wrap gap-1.5 px-5">
                         @forelse ($sesi->alatTes as $alat)
-                            <x-ui.badge variant="outline" class="font-mono" title="{{ $alat->nama }}">{{ $alat->kode }}</x-ui.badge>
+                            <x-ui.badge variant="outline" title="{{ $alat->nama }}">{{ label_alat_tes($alat->kode) }}</x-ui.badge>
                         @empty
                             <x-ui.badge variant="warning">Belum ada alat tes</x-ui.badge>
                         @endforelse

@@ -30,7 +30,6 @@
     $selesai = $allSesi->where('status_pengerjaan', 'Selesai')->count();
     $total = $allSesi->count();
     $persen = $total > 0 ? round($selesai / $total * 100) : 0;
-    $kelilingCincin = 2 * M_PI * 44;
 
     // Tes yang paling perlu dibuka: yang sedang berjalan, lalu tenggat terdekat
     $berikutnya = $bisaDikerjakan->firstWhere('status_pengerjaan', 'Sedang Berjalan') ?? $bisaDikerjakan->first();
@@ -42,62 +41,45 @@
 @section('content')
 <div class="mx-auto max-w-5xl space-y-6">
 
-    {{-- HERO --}}
-    <section class="relative overflow-hidden rounded-2xl bg-brand-ink text-white shadow-sm">
-        <div class="bg-brand-gradient h-1"></div>
-        <svg class="pointer-events-none absolute -right-24 -top-28 size-[26rem] text-brand-green opacity-25 sm:-right-10" viewBox="0 0 400 400" fill="none" aria-hidden="true">
-            <circle cx="200" cy="200" r="190" stroke="currentColor" stroke-width="2" stroke-dasharray="820 400" transform="rotate(-30 200 200)" />
-            <circle cx="200" cy="200" r="165" stroke="currentColor" stroke-width="6" stroke-dasharray="640 400" transform="rotate(10 200 200)" />
-            <circle cx="200" cy="200" r="138" stroke="currentColor" stroke-width="3" stroke-dasharray="520 400" transform="rotate(50 200 200)" />
-            <circle cx="200" cy="200" r="112" stroke="currentColor" stroke-width="8" stroke-dasharray="400 400" transform="rotate(95 200 200)" />
-        </svg>
-
-        <div class="relative flex flex-col gap-6 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between">
-            <div class="max-w-xl space-y-3">
-                <p class="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-white/60">
-                    <span class="material-symbols-outlined text-[16px]">calendar_today</span>{{ $tanggalHariIni }}
-                </p>
-                <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ $sapaan }}, {{ $pengguna->name }}</h1>
-                <p class="text-sm leading-relaxed text-white/70">
-                    @if ($total === 0)
-                        Belum ada tes yang ditugaskan kepada Anda. Tes akan muncul di sini setelah HR menjadwalkannya.
-                    @elseif ($bisaDikerjakan->isEmpty())
-                        Tidak ada tes yang perlu dikerjakan sekarang.
-                        @if ($sesiAktif->isNotEmpty()) <span class="font-semibold text-white">{{ $sesiAktif->count() }} sesi</span> akan dibuka sesuai jadwal. @endif
-                    @else
-                        Ada <span class="font-semibold text-white">{{ $bisaDikerjakan->count() }} sesi tes</span> yang bisa Anda kerjakan sekarang{{ $mendesak ? ',' : '.' }}
-                        @if ($mendesak)<span class="font-semibold text-amber-300">{{ $mendesak }} di antaranya berakhir dalam 2 hari.</span>@endif
-                    @endif
-                </p>
-                <div class="flex flex-wrap gap-2 pt-1">
-                    @if ($berikutnya)
-                        <a href="{{ $ruteTes($berikutnya) }}" class="inline-flex h-9 items-center gap-2 rounded-md bg-brand-green px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-brand-green-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                            <span class="material-symbols-outlined text-[18px]">play_arrow</span>
-                            {{ $berikutnya['status_pengerjaan'] === 'Sedang Berjalan' ? 'Lanjutkan Tes' : 'Mulai Tes' }}
-                        </a>
-                    @endif
-                    <a href="{{ route('peserta.panduan') }}" class="inline-flex h-9 items-center gap-2 rounded-md border border-white/20 bg-white/5 px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                        <span class="material-symbols-outlined text-[18px]">menu_book</span>Panduan Tes
-                    </a>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-4 rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm lg:shrink-0">
-                <div class="relative size-24 shrink-0">
-                    <svg viewBox="0 0 100 100" class="size-full -rotate-90" aria-hidden="true">
-                        <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="8" class="text-white/10" />
-                        <circle cx="50" cy="50" r="44" fill="none" stroke="var(--brand-green)" stroke-width="8" stroke-linecap="round"
-                                stroke-dasharray="{{ $kelilingCincin }}" stroke-dashoffset="{{ $kelilingCincin * (1 - $persen / 100) }}" />
-                    </svg>
-                    <span class="absolute inset-0 flex items-center justify-center text-xl font-semibold tabular-nums">{{ $persen }}%</span>
-                </div>
-                <div class="space-y-1">
-                    <p class="text-sm font-medium">Progres tes Anda</p>
-                    <p class="text-xs leading-relaxed text-white/60">{{ $selesai }} dari {{ $total }} sesi<br>sudah selesai dikerjakan</p>
-                </div>
-            </div>
+    {{-- KEPALA HALAMAN --}}
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="max-w-2xl space-y-1">
+            <h1 class="text-2xl font-semibold tracking-tight">{{ $sapaan }}, {{ $pengguna->name }}</h1>
+            <p class="text-sm text-muted-foreground">
+                {{ $tanggalHariIni }} ·
+                @if ($total === 0)
+                    Belum ada tes yang ditugaskan kepada Anda. Tes akan muncul di sini setelah HR menjadwalkannya.
+                @elseif ($bisaDikerjakan->isEmpty())
+                    Tidak ada tes yang perlu dikerjakan sekarang.
+                    @if ($sesiAktif->isNotEmpty()) {{ $sesiAktif->count() }} sesi akan dibuka sesuai jadwal. @endif
+                @else
+                    Ada <span class="font-medium text-foreground">{{ $bisaDikerjakan->count() }} sesi tes</span> yang bisa Anda kerjakan sekarang{{ $mendesak ? ',' : '.' }}
+                    @if ($mendesak)<span class="font-medium text-status-perhatian">{{ $mendesak }} di antaranya berakhir dalam 2 hari.</span>@endif
+                @endif
+            </p>
         </div>
-    </section>
+        <div class="flex flex-wrap gap-2">
+            <x-ui.button variant="outline" :href="route('peserta.panduan')"><span class="material-symbols-outlined">menu_book</span>Panduan Tes</x-ui.button>
+            @if ($berikutnya)
+                <x-ui.button :href="$ruteTes($berikutnya)">
+                    <span class="material-symbols-outlined">play_arrow</span>{{ $berikutnya['status_pengerjaan'] === 'Sedang Berjalan' ? 'Lanjutkan Tes' : 'Mulai Tes' }}
+                </x-ui.button>
+            @endif
+        </div>
+    </div>
+
+    @if ($total > 0)
+        <x-ui.card class="flex flex-wrap items-center gap-4 p-5">
+            <div class="min-w-0 flex-1 space-y-2">
+                <div class="flex items-center justify-between text-sm">
+                    <span class="font-medium">Progres tes Anda</span>
+                    <span class="tabular-nums text-muted-foreground">{{ $selesai }} dari {{ $total }} sesi selesai</span>
+                </div>
+                <x-ui.progress :value="$persen" />
+            </div>
+            <span class="text-2xl font-semibold tabular-nums">{{ $persen }}%</span>
+        </x-ui.card>
+    @endif
 
     @if ($pengguna->status === 'menunggu_verifikasi')
         <x-ui.alert variant="warning" icon="hourglass_top" title="Akun menunggu verifikasi">
@@ -123,7 +105,6 @@
             @endphp
             <x-ui.card class="relative overflow-hidden p-4 sm:p-5">
                 @if ($dibuka)
-                    <span class="absolute inset-y-0 left-0 w-1 {{ $sisa <= 2 ? 'bg-amber-400' : 'bg-brand-green' }}" aria-hidden="true"></span>
                 @endif
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div class="flex min-w-0 gap-3">

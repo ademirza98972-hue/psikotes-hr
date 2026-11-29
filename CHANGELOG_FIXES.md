@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #49 — Sisa halaman bergaya lama & istilah teknis di portal peserta (audit visual semua halaman)
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `resources/views/peserta/dashboard.blade.php`, `resources/views/profil/index.blade.php`, `resources/views/peserta/instruksi.blade.php`, `resources/views/peserta/panduan.blade.php`, `resources/views/admin/aktivitas/index.blade.php` (ditulis ulang), `resources/views/admin/master-data/index.blade.php` (dihapus) |
+| Masalah | Audit screenshot 29 halaman (admin, peserta, auth) setelah Fix #47 menemukan: dashboard peserta masih banner biru tua + kartu bergaris kuning; strip gradasi di kartu profil; halaman Aktivitas masih gaya Material 3 lama (warna hex langsung, judul kolom huruf kapital, "Showing x to y of z entries"); halaman peserta menampilkan format teknis alat tes ("Mixed", "Grid", "Forced Choice") dan profil peserta menulis "Dipakai untuk menentukan kelompok usia pada skor IST". |
+| Akar | Fix #47 hanya menyentuh komponen bersama, dashboard admin, dan halaman hasil tes. Halaman yang memakai markup sendiri tidak ikut berubah. |
+| Fix | Dashboard peserta: judul + ringkasan + tombol (Panduan/Mulai Tes) dan kartu progres biasa. Strip gradasi profil dihapus. Format teknis dihapus dari instruksi & panduan peserta, keterangan tanggal lahir jadi "Pastikan sesuai KTP." Aktivitas memakai komponen `x-ui` (badge status, tabel, empty state, teks Indonesia). View `admin/master-data/index.blade.php` tanpa rute/pemakai dihapus. |
+| Verifikasi | Screenshot ulang halaman yang diubah: konsisten dengan halaman lain. Tampilan HP (iframe 390 px) detail hasil tes & dashboard tanpa potongan horizontal. Tidak ada lagi warna hex Material 3 lama di view (grep). Suite **85/85**. |
+| Pelajaran | Chrome headless di Windows punya lebar jendela minimum ±500 px, sehingga screenshot `--window-size=390` terlihat terpotong. Uji tampilan HP lewat iframe selebar 390 px. |
+| Log Keyword | audit visual, dashboard peserta, aktivitas, format_dasar, master-data, screenshot headless, iframe 390 |
+| Deploy | `npm run build`. |
+
+---
+
 ### Fix #48 — Soal ME 172–176: opsi kata ("bunga") tampil huruf kecil tanpa kelompok; test ME gagal acak ±1 dari 3 kali
 
 | Field | Detail |
@@ -17,6 +33,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 | Pelajaran | Test yang "flaky" dengan data acak biasanya menandai variasi data nyata. Cari variasinya di DB sebelum menganggapnya flaky. |
 | Log Keyword | ME, HAFALAN_ME, opsi kelompok, flaky, data-pintasan |
 | Deploy | Tanpa migrasi. |
+
+---
+
+### Fix #47 — Tampilan admin & laporan hasil tes belum standar perusahaan dan sulit dicerna HR
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `resources/css/app.css` (font Inter offline `public/fonts/Inter-*.woff2`, token status, hapus token Material 3 yang tak terpakai), `resources/views/layouts/panel.blade.php`, `resources/views/layouts/auth.blade.php`, `resources/views/components/ui/{badge,card,card-header}.blade.php`, `resources/views/admin/dashboard.blade.php`, `resources/views/admin/hasil-tes/detail.blade.php` (ditulis ulang), `resources/views/admin/hasil-tes/{print,pdf}.blade.php`, `resources/views/admin/hasil-tes/partials/{ringkasan,ist,epps,kraepelin}.blade.php`, `app/Http/Controllers/Admin/HasilTesController.php` (`susunRingkasan` terstruktur, rekomendasi, usia, pendidikan), `app/Http/Requests/SimpanCatatanHasilTesRequest.php`, `app/Models/PesertaSesiTes.php`, `app/helpers.php` (`daftar_rekomendasi`, `nama_bagian_laporan`, `label_klasifikasi_iq`), migrasi `2026_11_29_000004_add_rekomendasi_hr_to_peserta_sesi_tes_table.php`, test di `HasilTesHalamanTest` & `LaporanTanpaIstilahInternalTest` |
+| Masalah | User menilai UI "belum standar UI perusahaan". Dashboard memakai banner gelap + kartu bergaris warna. Detail hasil tes panjang tanpa struktur. Ringkasan otomatis memuat angka teknis ("simpangan 1,22", "konsistensi 12 dari 15", "(SE)"). Laporan cetak memuat "Format: Mixed", "Jumlah Dimensi", "Durasi Aktual —", istilah Kraepelin Inggris (Mean/Panker, Sum of errors) dan klasifikasi IQ Inggris ("Mentally Defective"). Kesimpulan HR hanya teks bebas. |
+| Akar | Tampilan bercampur dua sistem (token Material 3 + shadcn, font Work Sans/Inter tak termuat). Partial laporan ditulis untuk pemeriksa psikotes, bukan pembaca HR. |
+| Fix | Arah UI disetujui lewat mockup (shadcn netral + hijau Jhonlin, Inter). Global: font Inter offline, latar #fafafa, badge pil dengan warna status tetap (baik/info/perhatian/masalah/netral), kartu tanpa bayangan, label grup sidebar huruf kapital. Dashboard: judul + aksi biasa, KPI bersih. Detail hasil tes: kartu profil (status, posisi, sesi, tanggal, usia, pendidikan, integritas), tab per bagian berbahasa HR (Kemampuan Umum/Kepribadian/Sikap Kerja/Gaya Kerja), ringkasan kartu "bagian · sorotan · penjelasan", **rekomendasi baku** Disarankan/Dipertimbangkan/Tidak disarankan (kolom baru `rekomendasi_hr`, tampil sebagai badge & centang di cetak/PDF). Laporan cetak/PDF: tabel "Hasil Utama" per bagian, identitas + usia & pendidikan, judul lampiran "Bagian – Alat tes", Kraepelin "Ringkasan Pengerjaan" berbahasa awam, EPPS kolom Kebutuhan/Skor, klasifikasi IQ Indonesia (Sangat Rendah…Genius). |
+| Verifikasi | Screenshot Chrome headless dari HTML hasil render (dashboard, daftar kandidat, detail ringkasan & tab, cetak) dicek visual. Test baru: rekomendasi tidak valid ditolak, tersimpan, tampil di detail & cetak. Daftar kata terlarang laporan cetak ditambah: Mixed, Jumlah Dimensi, Durasi Aktual, Mentally, Panker, Janker, Tianker, Hanker, Sum of, Kolom ke-. Suite **85/85**. |
+| Pelajaran | Fitur di mockup yang belum ada sistemnya (pencarian global, notifikasi) tidak dipasang, supaya tidak ada tombol palsu. "Lama pengerjaan" tidak ditampilkan karena waktu selesai tidak tersimpan. Pemakaian heredoc bash untuk skrip Python panjang gagal ("unexpected EOF"); tulis skrip ke file dulu. |
+| Log Keyword | UI redesign, shadcn, Inter, badge status, detail hasil tes, tab, rekomendasi_hr, daftar_rekomendasi, nama_bagian_laporan, label_klasifikasi_iq, Hasil Utama, laporan HR |
+| Deploy | `php artisan migrate`, `npm run build`. |
 
 ---
 

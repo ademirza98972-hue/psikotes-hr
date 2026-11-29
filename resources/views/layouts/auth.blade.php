@@ -10,7 +10,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>.material-symbols-outlined { font-variation-settings: 'wght' 300; }</style>
 </head>
-<body class="min-h-svh bg-[#fafafa] font-inter text-foreground antialiased">
+<body class="min-h-svh bg-[#fafafa] font-sans text-foreground antialiased">
 @php
     $denganVisual = $showVisual ?? true;
     $alatTesAktif = $denganVisual ? \App\Models\AlatTes::where('is_aktif', true)->orderBy('nama')->pluck('nama') : collect();

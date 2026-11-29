@@ -83,9 +83,6 @@
                         @if ($a['detik_per_soal'])
                             <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">avg_pace</span>{{ $a['detik_per_soal'] }} detik per {{ $a['satuan_soal'] }}</span>
                         @endif
-                        @if ($a['format_dasar'])
-                            <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">category</span>{{ $a['format_dasar'] }}</span>
-                        @endif
                     </div>
                     <p class="flex items-center gap-1 text-xs {{ $a['navigasi'] === 'maju' ? 'font-medium text-amber-700' : 'text-muted-foreground' }}">
                         <span class="material-symbols-outlined text-[14px]">{{ $navigasi[$a['navigasi']][0] }}</span>{{ str_replace(':satuan', $a['satuan_soal'], $navigasi[$a['navigasi']][1]) }}

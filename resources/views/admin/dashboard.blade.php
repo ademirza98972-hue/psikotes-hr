@@ -25,76 +25,36 @@
         ['Tidak selesai', $pesertaTidakSelesai, 'bg-rose-400', 'Sesi berakhir sebelum tes selesai'],
     ];
 
-    $kelilingCincin = 2 * M_PI * 44;
 @endphp
 
 <div class="mx-auto max-w-7xl space-y-6">
 
-    {{-- HERO: ringkasan hari ini --}}
-    <section class="relative overflow-hidden rounded-2xl bg-brand-ink text-white shadow-sm">
-        <div class="bg-brand-gradient h-1"></div>
-        {{-- motif lengkung, gema swoosh logo --}}
-        <svg class="pointer-events-none absolute -right-24 -top-28 size-[26rem] text-brand-green opacity-25 sm:-right-10" viewBox="0 0 400 400" fill="none" aria-hidden="true">
-            <circle cx="200" cy="200" r="190" stroke="currentColor" stroke-width="2" stroke-dasharray="820 400" transform="rotate(-30 200 200)" />
-            <circle cx="200" cy="200" r="165" stroke="currentColor" stroke-width="6" stroke-dasharray="640 400" transform="rotate(10 200 200)" />
-            <circle cx="200" cy="200" r="138" stroke="currentColor" stroke-width="3" stroke-dasharray="520 400" transform="rotate(50 200 200)" />
-            <circle cx="200" cy="200" r="112" stroke="currentColor" stroke-width="8" stroke-dasharray="400 400" transform="rotate(95 200 200)" />
-            <circle cx="200" cy="200" r="86" stroke="currentColor" stroke-width="2" stroke-dasharray="300 400" transform="rotate(140 200 200)" />
-        </svg>
-
-        <div class="relative flex flex-col gap-6 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between">
-            <div class="max-w-2xl space-y-3">
-                <p class="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-white/60">
-                    <span class="material-symbols-outlined text-[16px]">calendar_today</span>{{ $tanggalHariIni }}
-                </p>
-                <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ $sapaan }}, {{ $namaPengguna }}</h1>
-                <p class="text-sm leading-relaxed text-white/70">
-                    Hari ini ada <span class="font-semibold text-white">{{ $angka($jumlahSesiBerjalan) }} sesi berjalan</span>,
-                    <span class="font-semibold text-white">{{ $angka($kandidatMenunggu) }} kandidat</span> menunggu verifikasi, dan
-                    <span class="font-semibold text-white">{{ $angka($peringatan30Hari) }} peringatan integritas</span> dalam 30 hari terakhir.
-                </p>
-                <div class="flex flex-wrap gap-2 pt-1">
-                    @if ($bisaKelolaTes)
-                        <a href="{{ route('admin.penjadwalan-tes.tambah') }}" class="inline-flex h-9 items-center gap-2 rounded-md bg-brand-green px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-brand-green-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                            <span class="material-symbols-outlined text-[18px]">add</span>Jadwalkan Tes
-                        </a>
-                    @endif
-                    @if ($u->hasIzin('pengguna.tambah'))
-                        <a href="{{ route('admin.data-kandidat.tambah') }}" class="inline-flex h-9 items-center gap-2 rounded-md border border-white/20 bg-white/5 px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                            <span class="material-symbols-outlined text-[18px]">person_add</span>Tambah Kandidat
-                        </a>
-                    @endif
-                </div>
-            </div>
-
-            {{-- cincin tingkat penyelesaian --}}
-            <div class="flex items-center gap-4 rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm lg:shrink-0">
-                <div class="relative size-24 shrink-0">
-                    <svg viewBox="0 0 100 100" class="size-full -rotate-90" aria-hidden="true">
-                        <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="8" class="text-white/10" />
-                        <circle cx="50" cy="50" r="44" fill="none" stroke="var(--brand-green)" stroke-width="8" stroke-linecap="round"
-                                stroke-dasharray="{{ $kelilingCincin }}" stroke-dashoffset="{{ $kelilingCincin * (1 - $tingkatPenyelesaian / 100) }}" />
-                    </svg>
-                    <span class="absolute inset-0 flex items-center justify-center text-xl font-semibold tabular-nums">{{ $tingkatPenyelesaian }}%</span>
-                </div>
-                <div class="space-y-1">
-                    <p class="text-sm font-medium">Tingkat penyelesaian</p>
-                    <p class="text-xs leading-relaxed text-white/60">{{ $angka($pesertaSelesai) }} dari {{ $angka($pesertaTotal) }} peserta<br>telah menyelesaikan tes</p>
-                </div>
-            </div>
+    {{-- KEPALA HALAMAN --}}
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="space-y-1">
+            <h1 class="text-2xl font-semibold tracking-tight">{{ $sapaan }}, {{ $namaPengguna }}</h1>
+            <p class="text-sm text-muted-foreground">
+                {{ $tanggalHariIni }} · {{ $angka($jumlahSesiBerjalan) }} sesi berjalan, {{ $angka($kandidatMenunggu) }} kandidat menunggu verifikasi,
+                {{ $angka($peringatan30Hari) }} peringatan integritas dalam 30 hari terakhir.
+            </p>
         </div>
-    </section>
+        <div class="flex flex-wrap gap-2">
+            @if ($u->hasIzin('pengguna.tambah'))
+                <x-ui.button variant="outline" :href="route('admin.data-kandidat.tambah')"><span class="material-symbols-outlined">person_add</span>Tambah Kandidat</x-ui.button>
+            @endif
+            @if ($bisaKelolaTes)
+                <x-ui.button :href="route('admin.penjadwalan-tes.tambah')"><span class="material-symbols-outlined">add</span>Jadwalkan Tes</x-ui.button>
+            @endif
+        </div>
+    </div>
 
     {{-- KPI --}}
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        @foreach ($kpi as [$judul, $nilai, $ikon, $sub, $warnaIkon, $warnaGaris])
-            <x-ui.card class="relative overflow-hidden p-4 sm:p-5">
-                <span class="absolute inset-y-0 left-0 w-1 {{ $warnaGaris }}" aria-hidden="true"></span>
+        @foreach ($kpi as [$judul, $nilai, $ikon, $sub])
+            <x-ui.card class="p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
-                    <p class="text-sm font-medium text-muted-foreground">{{ $judul }}</p>
-                    <span class="flex size-8 shrink-0 items-center justify-center rounded-lg sm:size-9 {{ $warnaIkon }}">
-                        <span class="material-symbols-outlined text-[20px]">{{ $ikon }}</span>
-                    </span>
+                    <p class="text-sm font-medium text-zinc-600">{{ $judul }}</p>
+                    <span class="material-symbols-outlined text-[20px] text-muted-foreground">{{ $ikon }}</span>
                 </div>
                 <p class="mt-2 text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">{{ $angka($nilai) }}</p>
                 <p class="mt-1 text-xs text-muted-foreground">{{ $sub }}</p>
@@ -105,7 +65,7 @@
     {{-- RINGKASAN PENGGUNA --}}
     <x-ui.card class="overflow-hidden">
         <div class="flex items-center gap-2 border-b border-border px-5 py-3">
-            <span class="material-symbols-outlined text-[18px] text-brand-teal">group</span>
+            <span class="material-symbols-outlined text-[18px] text-muted-foreground">group</span>
             <h2 class="text-sm font-semibold">Ringkasan Pengguna</h2>
             <span class="hidden text-sm text-muted-foreground sm:inline">· Akun yang terdaftar di sistem</span>
         </div>
@@ -119,7 +79,7 @@
                 @php $tag = $u->hasIzin($izin) ? 'a' : 'div'; @endphp
                 <{{ $tag }} @if ($tag === 'a') href="{{ route($rute) }}" @endif
                     class="group flex items-start gap-3 bg-card px-4 py-4 transition-colors sm:px-5 {{ $tag === 'a' ? 'hover:bg-muted/40' : '' }}">
-                    <span class="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors sm:flex {{ $tag === 'a' ? 'group-hover:bg-brand-teal/10 group-hover:text-brand-teal' : '' }}">
+                    <span class="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors sm:flex {{ $tag === 'a' ? 'group-hover:bg-status-baik-bg group-hover:text-status-baik' : '' }}">
                         <span class="material-symbols-outlined text-[20px]">{{ $ikon }}</span>
                     </span>
                     <div class="min-w-0 flex-1">

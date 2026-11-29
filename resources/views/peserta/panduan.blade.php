@@ -101,9 +101,6 @@
                     @if ($alat->jumlah_soal)
                         <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">format_list_numbered</span>{{ $alat->jumlah_soal }} {{ $alat->satuan_soal }}</span>
                     @endif
-                    @if ($alat->format_dasar)
-                        <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">category</span>{{ $alat->format_dasar }}</span>
-                    @endif
                 </div>
             </div>
         @empty

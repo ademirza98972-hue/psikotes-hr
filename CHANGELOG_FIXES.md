@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #53 — Jam aplikasi selisih 1 jam (WIB vs WITA) & aset build tertinggal dari CSS/Blade
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `config/app.php`, `public/build/*` (hasil `npm run build`) |
+| Masalah | `timezone` = Asia/Jakarta (WIB) padahal perusahaan & laptop di Kalimantan Selatan (WITA, +08:00) — jam di aktivitas/hasil tes 1 jam di belakang jam dinding. `public/build/manifest.json` (10:40) lebih tua dari `resources/css/app.css`, dan class baru `h-24 sm:h-28` (opsi gambar IST, Fix #50) belum ada di CSS hasil build. |
+| Akar | Zona waktu bawaan tidak pernah disesuaikan; build tidak dijalankan ulang setelah perubahan tampilan terakhir. |
+| Fix | `timezone` → `Asia/Makassar`; `npm run build` ulang. |
+| Verifikasi | `config('app.timezone')` = Asia/Makassar; build sukses 1,97 s; suite **90/90**. |
+| Pelajaran | Setiap mengubah class Tailwind di Blade / app.css, jalankan `npm run build` (tanpa `npm run dev`, browser memakai `public/build`). |
+| Log Keyword | timezone, WITA, Asia/Makassar, selisih jam, npm run build, manifest, Tailwind class hilang |
+| Deploy | Sudah di lokal. |
+
+---
+
 ### Fix #52 — Data aplikasi berisi data uji asal ("aw222", "Udinkers", sesi "(Claude)", alat tes "SDF") dan tidak ada hasil tes contoh yang layak
 
 | Field | Detail |

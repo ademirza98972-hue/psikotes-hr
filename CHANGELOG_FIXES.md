@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #57 — Halaman tes: kode PAP/KRP tampil ke peserta, sisa huruf PDF di gambar opsi FA, catatan profil Super Admin keliru
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `resources/views/peserta/pengerjaan-soal.blade.php`, `resources/views/peserta/kraepelin.blade.php`, `resources/views/profil/index.blade.php`, `database/seeders/data/ist-gambar/fa-opsi1-{b,c}.webp`, `fa-opsi2-{c,d}.webp` |
+| Masalah | Cek visual 26 jenis halaman pengerjaan (panduan EPPS/PAPI/Kraepelin, 8 panduan subtes IST, hafalan ME, soal tiap alat tes & tipe format, Kraepelin, selesai) dan halaman admin tersisa. Chip soal menampilkan kode "PAP", halaman Kraepelin chip "KRP" di samping judul "Tes Kraepelin". Gambar opsi FA set 1 (b, c) dan set 2 (c, d) memuat ujung huruf label dari PDF di bagian bawah (terlihat sebagai bintik). Profil Super Admin: "Data di atas hanya bisa diubah oleh Admin/HR". |
+| Akar | `label_alat_tes()` (Fix #55) belum dipakai di halaman pengerjaan. Pemotongan gambar opsi (Fix #50) menyertakan beberapa baris huruf label di bawah bentuk. Teks catatan profil sama untuk semua tipe akun. |
+| Fix | Chip soal memakai `label_alat_tes()`; chip Kraepelin dihapus. 4 gambar dipotong di celah kosong di atas sisa huruf (+8 px), disalin ulang lewat `IstGambarSeeder`. Catatan profil untuk akun admin/staff: "Nama dan email diubah lewat menu Admin & Staff." |
+| Verifikasi | Lembar kontak 15 gambar opsi dicek visual; WU c hanya tekstur arsiran (tidak diubah). HTML halaman pengerjaan diambil lewat robot peserta (4 alat tes) lalu di-screenshot. Suite **104/104**. |
+| Pelajaran | Saat memotong gambar dari PDF, cek celah putih antara bentuk dan label di bawahnya. |
+| Log Keyword | chip PAP KRP, label_alat_tes, gambar opsi FA, bintik, huruf label PDF, profil Super Admin |
+| Deploy | `php artisan db:seed --class=IstGambarSeeder` (sudah di lokal), `npm run build`. |
+
+---
+
 ### Fix #56 — Peserta multi-alat-tes: jawaban hilang saat waktu habis, IST terlewat setelah Kraepelin, error 405 di subtes terakhir IST
 
 | Field | Detail |

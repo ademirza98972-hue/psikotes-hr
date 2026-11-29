@@ -22,7 +22,6 @@
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
                 <div class="min-w-0">
                     <div class="flex items-center gap-2">
-                        <x-ui.badge variant="outline" class="font-mono">{{ $kodeGrid ?? 'KRP' }}</x-ui.badge>
                         <p class="truncate text-sm font-semibold">Tes Kraepelin</p>
                     </div>
                     <p class="mt-1 text-xs text-muted-foreground">

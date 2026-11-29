@@ -103,7 +103,7 @@
                     @endif
                 </dl>
                 <p class="flex items-center gap-1.5 border-t border-border px-5 py-2.5 text-xs text-muted-foreground">
-                    <span class="material-symbols-outlined text-[14px]">info</span>Data di atas hanya bisa diubah oleh Admin/HR.
+                    <span class="material-symbols-outlined text-[14px]">info</span>{{ in_array($tipe, ['kandidat', 'karyawan'], true) ? 'Data di atas hanya bisa diubah oleh Admin/HR.' : 'Nama dan email diubah lewat menu Admin & Staff.' }}
                 </p>
 
                 @if ($profil)

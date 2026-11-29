@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #51 — Gambar berat: foto profil ±1,5 MB per file, logo 422 KB, gambar soal PNG 300 dpi
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `database/seeders/data/ist-gambar/*.webp` (menggantikan .png), `database/seeders/IstGambarSeeder.php`, `public/images/ist/contoh-{fa,wu}.webp`, `resources/views/peserta/panduan-ist-subtes.blade.php`, `app/Http/Controllers/ProfilController.php` (`fotoWebp`), `app/Http/Requests/UnggahFotoProfilRequest.php`, `resources/views/profil/index.blade.php`, `public/images/logo.png`, `tests/Feature/ProfilHalamanTest.php`, `tests/Feature/SkoringPatokanTest.php` |
+| Masalah | Foto profil tersimpan apa adanya (PNG kamera ±1,5 MB) padahal hanya tampil sebagai avatar 32–56 px. `logo.png` 1025×1253 px (422 KB) untuk tampilan maks. 64 px. Gambar soal IST (Fix #50) PNG hasil potong 300 dpi, lebih besar dari ukuran tampil. |
+| Akar | Upload menyimpan file asli tanpa diperkecil; aset tidak pernah disesuaikan dengan ukuran tampil. |
+| Fix | Gambar soal & contoh IST → WebP q85, tinggi maks. 2× ukuran tampil (soal 480 px, opsi 240 px, contoh lebar 1200 px); seeder menghapus .png lamanya dari disk. Upload foto profil → diperkecil (sisi terpanjang 400 px) dan disimpan WebP q82 lewat GD; WebP juga diterima sebagai input; foto lama tetap dihapus saat diganti. Logo diperkecil ke tinggi 256 px (tetap PNG agar aman di PDF/dompdf). |
+| Verifikasi | Gambar soal+contoh 694 KB → 408 KB (57 file); logo 422 KB → 52 KB; DB: 40 soal & 200 opsi menunjuk .webp. Test baru: unggah PNG 1600×1200 → tersimpan WebP 400×300 dan foto lama terhapus. Suite **87/87**. |
+| Pelajaran | Gambar hasil scan bertekstur hanya turun ±40% dengan WebP; penghematan terbesar dari mengecilkan dimensi sesuai ukuran tampil. Belum dibersihkan: 5 foto profil lama & 3 file uji di storage/app/public/ist yang tidak dirujuk DB (penghapusan ditolak izin sesi, perlu dihapus manual). |
+| Log Keyword | WebP, gambar berat, foto profil, fotoWebp, imagewebp, logo, IstGambarSeeder webp |
+| Deploy | `php artisan db:seed --class=IstGambarSeeder` (sudah dijalankan di lokal). |
+
+---
+
 ### Fix #50 — Soal IST FA & WU hanya placeholder tanpa gambar (40 soal tidak bisa dikerjakan)
 
 | Field | Detail |

@@ -58,7 +58,7 @@
                            class="absolute -bottom-1 -right-1 flex size-8 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-xs transition-colors hover:text-foreground focus-within:ring-[3px] focus-within:ring-ring/50">
                         <span class="material-symbols-outlined text-[18px]" x-text="memuat ? 'progress_activity' : 'photo_camera'" :class="memuat && 'animate-spin'">photo_camera</span>
                         <span class="sr-only">Ganti foto profil</span>
-                        <input id="foto_profil" name="foto_profil" type="file" accept="image/jpeg,image/png" class="sr-only"
+                        <input id="foto_profil" name="foto_profil" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only"
                                @change="if ($el.files.length) { memuat = true; $el.form.submit() }">
                     </label>
                 </div>
@@ -75,7 +75,7 @@
                 @error('foto_profil')
                     <p class="text-xs font-medium text-destructive">{{ $message }}</p>
                 @else
-                    <p class="text-xs text-muted-foreground">Klik ikon kamera untuk mengganti foto. JPG atau PNG, maks. 2 MB.</p>
+                    <p class="text-xs text-muted-foreground">Klik ikon kamera untuk mengganti foto. JPG, PNG, atau WebP, maks. 2 MB.</p>
                 @enderror
             </form>
         </x-ui.card>

@@ -14,7 +14,7 @@ class UnggahFotoProfilRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'foto_profil' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+            'foto_profil' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }
 
@@ -23,7 +23,7 @@ class UnggahFotoProfilRequest extends FormRequest
         return [
             'required' => 'Silakan pilih foto untuk diunggah.',
             'image'    => ':attribute harus berupa gambar.',
-            'mimes'    => ':attribute berformat tidak didukung. Gunakan format JPG, JPEG, atau PNG.',
+            'mimes'    => ':attribute berformat tidak didukung. Gunakan format JPG, PNG, atau WebP.',
             'max'      => ':attribute maksimal berukuran 2 MB (2048 KB).',
         ];
     }

@@ -78,14 +78,12 @@ class ProfilController extends Controller
         $user = Auth::user();
         $file = $request->file('foto_profil');
 
-        $extension = $file->getClientOriginalExtension() ?: $file->extension();
-        $namaFile  = 'user_' . $user->id . '_' . time() . '.' . strtolower($extension);
+        $path = 'foto-profil/user_' . $user->id . '_' . time() . '.webp';
+        Storage::disk('public')->put($path, self::fotoWebp($file->getRealPath()));
 
-        if ($user->foto_profil && Storage::disk('public')->exists($user->foto_profil)) {
+        if ($user->foto_profil && $user->foto_profil !== $path && Storage::disk('public')->exists($user->foto_profil)) {
             Storage::disk('public')->delete($user->foto_profil);
         }
-
-        $path = $file->storeAs('foto-profil', $namaFile, 'public');
 
         $user->foto_profil = $path;
         $user->save();
@@ -93,5 +91,21 @@ class ProfilController extends Controller
         return redirect()
             ->route('profil.index')
             ->with('sukses', 'Foto profil berhasil diperbarui.');
+    }
+
+    /**
+     * Foto profil hanya tampil sebagai avatar kecil: perkecil (sisi terpanjang maks. 400 px) dan simpan WebP.
+     * Foto kamera ponsel 1–5 MB menjadi ±20–40 KB.
+     */
+    public static function fotoWebp(string $file, int $maks = 400): string
+    {
+        $asli = imagecreatefromstring(file_get_contents($file));
+        [$w, $h] = [imagesx($asli), imagesy($asli)];
+        $skala = min(1, $maks / max($w, $h));
+        $kecil = imagescale($asli, max(1, (int) round($w * $skala)), max(1, (int) round($h * $skala)), IMG_BICUBIC);
+
+        ob_start();
+        imagewebp($kecil, null, 82);
+        return ob_get_clean();
     }
 }

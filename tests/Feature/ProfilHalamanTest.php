@@ -4,11 +4,31 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProfilHalamanTest extends TestCase
 {
     use DatabaseTransactions;
+
+    public function test_foto_profil_diperkecil_jadi_webp_dan_foto_lama_dihapus(): void
+    {
+        Storage::fake('public');
+        $kandidat = User::where('tipe_akun', 'kandidat')->firstOrFail();
+        Storage::disk('public')->put('foto-profil/lama.png', 'x');
+        $kandidat->forceFill(['foto_profil' => 'foto-profil/lama.png'])->save();
+
+        $this->actingAs($kandidat)->post('/profil/foto', ['foto_profil' => UploadedFile::fake()->image('kamera.png', 1600, 1200)])
+            ->assertRedirect('/profil')->assertSessionHas('sukses');
+
+        $baru = $kandidat->fresh()->foto_profil;
+        $this->assertStringEndsWith('.webp', $baru);
+        Storage::disk('public')->assertExists($baru);
+        Storage::disk('public')->assertMissing('foto-profil/lama.png');
+        [$w, $h, $tipe] = getimagesizefromstring(Storage::disk('public')->get($baru));
+        $this->assertSame([400, 300, IMAGETYPE_WEBP], [$w, $h, $tipe]);
+    }
 
     public function test_kandidat_lihat_data_diri_dan_bisa_ubah_no_hp(): void
     {

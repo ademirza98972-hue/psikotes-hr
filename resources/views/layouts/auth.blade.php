@@ -12,8 +12,10 @@
 </head>
 <body class="min-h-svh bg-[#fafafa] font-sans text-foreground antialiased">
 @php
-    $denganVisual = $showVisual ?? true;
-    $alatTesAktif = $denganVisual ? \App\Models\AlatTes::where('is_aktif', true)->orderBy('nama')->pluck('nama') : collect();
+    // Portal asal halaman (peserta / admin): menentukan tujuan logo & tautan kembali. Kedua portal tidak saling menautkan.
+    $portal = ($portal ?? request()->query('portal')) === 'admin' ? 'admin' : 'peserta';
+    $ruteLogin = $portal === 'admin' ? 'login.admin' : 'login';
+    $denganVisual = ($showVisual ?? true) && $portal === 'peserta';
     $flash = array_filter([
         'success'     => session('sukses'),
         'destructive' => session('error'),
@@ -36,29 +38,33 @@
             <p class="text-center text-xs text-muted-foreground">&copy; {{ date('Y') }} Jhonlin Group · Sistem Evaluasi Psikometri Internal</p>
         </section>
 
-        <section class="relative hidden overflow-hidden bg-brand-navy lg:block">
+        <section class="relative hidden overflow-hidden bg-zinc-900 lg:block">
             <img src="{{ asset('images/kegiatan-perusahaan.jpg') }}" alt="" class="absolute inset-0 size-full object-cover">
-            <div class="absolute inset-0 bg-linear-to-t from-brand-navy/95 via-primary/70 to-primary/20"></div>
+            <div class="absolute inset-0 bg-linear-to-t from-zinc-950/95 via-zinc-950/60 to-zinc-950/10"></div>
 
             <div class="relative flex h-full flex-col justify-end gap-8 p-10 text-white xl:p-14">
-                <span class="inline-flex w-fit items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-medium backdrop-blur-sm">
-                    <span class="size-1.5 rounded-full bg-brand-green"></span>
-                    Sistem Psikotes HR Online · Departemen HR
+                <span class="inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium backdrop-blur-sm">
+                    <span class="size-1.5 rounded-full bg-primary"></span>
+                    Psikotes online · Departemen Human Capital
                 </span>
                 <div class="grid max-w-lg gap-3">
-                    <h2 class="text-3xl font-semibold leading-tight tracking-tight xl:text-4xl">Psikotes online untuk kandidat dan karyawan Jhonlin Group.</h2>
-                    <p class="text-sm leading-relaxed text-white/80">Kerjakan tes yang dijadwalkan HR langsung dari browser. Jawaban dinilai otomatis oleh sistem dan hasilnya tersimpan untuk ditinjau tim HR.</p>
+                    <h2 class="text-3xl font-semibold leading-tight tracking-tight xl:text-4xl">Psikotes untuk kandidat dan karyawan Jhonlin Group.</h2>
+                    <p class="text-sm leading-relaxed text-white/75">Kerjakan tes yang dijadwalkan HR langsung dari browser, tanpa kertas.</p>
                 </div>
-                @if ($alatTesAktif->isNotEmpty())
-                    <div class="grid max-w-lg gap-3 border-t border-white/20 pt-6">
-                        <p class="text-sm text-white/70">Alat tes yang tersedia</p>
-                        <ul class="flex flex-wrap gap-2">
-                            @foreach ($alatTesAktif as $nama)
-                                <li class="rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-medium backdrop-blur-sm">{{ $nama }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
+                <ol class="grid max-w-lg gap-4 border-t border-white/15 pt-6 text-sm">
+                    @foreach ([
+                        ['login', 'Masuk dengan email atau ID karyawan dari HR.'],
+                        ['menu_book', 'Baca panduan dan contoh soal sebelum tiap tes dimulai.'],
+                        ['timer', 'Kerjakan sampai selesai di satu tempat yang tenang; waktu berjalan otomatis.'],
+                    ] as $i => [$ikon, $teks])
+                        <li class="flex items-start gap-3">
+                            <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/20">
+                                <span class="material-symbols-outlined text-[18px]">{{ $ikon }}</span>
+                            </span>
+                            <span class="pt-1.5 text-white/85">{{ $teks }}</span>
+                        </li>
+                    @endforeach
+                </ol>
             </div>
         </section>
     </main>
@@ -66,8 +72,7 @@
     <main class="flex min-h-svh flex-col items-center justify-center gap-6 p-4 sm:p-6 md:p-10">
         @include('layouts.partials.brand-auth')
 
-        <x-ui.card class="w-full overflow-hidden {{ $lebarKartu ?? 'max-w-md' }}">
-            <div class="h-1 bg-linear-to-r from-brand-navy via-primary to-brand-green"></div>
+        <x-ui.card class="w-full {{ $lebarKartu ?? 'max-w-md' }}">
             <div class="p-6 sm:p-8">
                 @foreach ($flash as $varian => $pesan)
                     <x-ui.alert :variant="$varian" :icon="$varian === 'success' ? 'check_circle' : 'error'" class="mb-6">{{ $pesan }}</x-ui.alert>

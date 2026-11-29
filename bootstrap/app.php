@@ -1,28 +1,12 @@
 <?php
 
 use App\Http\Middleware\CekIzin;
-use Illuminate\Auth\Middleware\Authenticate;
-use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use App\Console\Commands\PurgeSoftDeletes;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-
-Authenticate::redirectUsing(function (Request $request) {
-    return str_starts_with($request->path(), 'admin') ? route('login.admin') : route('login');
-});
-
-RedirectIfAuthenticated::redirectUsing(function (Request $request) {
-    $pengguna = Auth::user();
-
-    if ($pengguna && in_array($pengguna->tipe_akun, ['kandidat', 'karyawan'], true)) {
-        return route('peserta.dashboard');
-    }
-
-    return route('admin.dashboard');
-});
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -31,6 +15,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Portal terpisah: tamu di halaman admin ke /admin/login, selain itu ke /login
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('admin', 'admin/*') ? route('login.admin') : route('login'));
+        $middleware->redirectUsersTo(fn () => in_array(Auth::user()?->tipe_akun, ['kandidat', 'karyawan'], true)
+            ? route('peserta.dashboard')
+            : route('admin.dashboard'));
+
         $middleware->alias([
             'izin'              => CekIzin::class,
             'paksa-ganti-password' => \App\Http\Middleware\PaksaGantiPassword::class,

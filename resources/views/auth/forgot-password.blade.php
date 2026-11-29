@@ -26,7 +26,7 @@
         </x-ui.button>
     </form>
 
-    <x-ui.button variant="ghost" :href="route('login')" class="justify-self-center">
+    <x-ui.button variant="ghost" :href="route(request()->query('portal') === 'admin' ? 'login.admin' : 'login')" class="justify-self-center">
         <span class="material-symbols-outlined">arrow_back</span> Kembali ke halaman masuk
     </x-ui.button>
 </div>

@@ -39,9 +39,5 @@
             Simpan password baru <span class="material-symbols-outlined">check</span>
         </x-ui.button>
     </form>
-
-    <x-ui.button variant="ghost" :href="route('login')" class="justify-self-center">
-        <span class="material-symbols-outlined">arrow_back</span> Kembali ke halaman masuk
-    </x-ui.button>
 </div>
 @endsection

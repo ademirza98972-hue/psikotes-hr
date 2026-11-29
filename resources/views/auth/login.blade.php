@@ -7,8 +7,6 @@
         <p class="text-sm text-muted-foreground">Masuk untuk mengerjakan tes psikologi Anda.</p>
     </div>
 
-    @include('auth.partials.pilih-portal')
-
     {{-- Dari login admin dengan akun peserta (AutentikasiController::loginAdmin) --}}
     @error('email')<x-ui.alert variant="destructive" icon="error">{{ $message }}</x-ui.alert>@enderror
 
@@ -18,7 +16,7 @@
         <div class="grid gap-2">
             <x-ui.label for="identifier">Email / ID Karyawan</x-ui.label>
             <x-ui.input id="identifier" name="identifier" value="{{ old('identifier') }}" required autofocus autocomplete="username"
-                        placeholder="nama@email.com atau 2026001" class="h-10!"
+                        placeholder="nama@email.com atau JG190102" class="h-10!"
                         :aria-invalid="$errors->has('identifier') ? 'true' : null" />
             @error('identifier')<p class="text-sm text-destructive">{{ $message }}</p>@enderror
         </div>

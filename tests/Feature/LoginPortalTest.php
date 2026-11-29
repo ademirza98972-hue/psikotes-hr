@@ -37,4 +37,16 @@ class LoginPortalTest extends TestCase
                 'password' => 'rahasia-tes',
             ])->assertRedirect(route('admin.dashboard'));
     }
+
+    public function test_portal_peserta_dan_admin_terpisah_tanpa_tautan_silang(): void
+    {
+        $this->get('/login')->assertOk()->assertDontSee('/admin/login', false)->assertSee('Daftar akun');
+        $this->get('/admin/login')->assertOk()->assertSee('Khusus Admin')
+            ->assertDontSee(route('login') . '"', false)->assertDontSee('Daftar akun')
+            ->assertSee(route('password.request', ['portal' => 'admin']), false);
+        $this->get('/lupa-password?portal=admin')->assertOk()->assertSee(route('login.admin'), false);
+        $this->get('/lupa-password')->assertOk()->assertDontSee('/admin/login', false);
+        // Tamu yang membuka halaman admin diarahkan ke login admin, bukan login peserta
+        $this->get('/admin/dashboard')->assertRedirect(route('login.admin'));
+    }
 }

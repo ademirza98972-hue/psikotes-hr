@@ -87,6 +87,6 @@ class DataTerhapusTest extends TestCase
     public function test_non_authenticated_gets_redirect(): void
     {
         $response = $this->get('/admin/data-terhapus');
-        $response->assertRedirect('/login');
+        $response->assertRedirect('/admin/login');
     }
 }

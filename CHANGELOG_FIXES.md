@@ -4,6 +4,22 @@ Terbaru → terlama. Hanya tulis setelah terverifikasi.
 
 ---
 
+### Fix #54 — Login peserta & admin saling menautkan; tamu di halaman admin dilempar ke login peserta
+
+| Field | Detail |
+|---|---|
+| Tanggal | 2026-11-29 |
+| File | `bootstrap/app.php`, `resources/views/layouts/auth.blade.php`, `resources/views/layouts/partials/brand-auth.blade.php`, `resources/views/auth/{login,login-admin,forgot-password,reset-password}.blade.php`, `resources/views/auth/partials/pilih-portal.blade.php` (dihapus), `app/Http/Controllers/Auth/ResetPasswordController.php`, `tests/Feature/LoginPortalTest.php`, `tests/Feature/DataTerhapusTest.php` |
+| Masalah | Kedua halaman login memiliki tombol pindah "Peserta / Admin-HR", sehingga peserta melihat jalan ke login admin. Panel visual memakai gradasi biru-ungu dan daftar nama alat tes, tidak sesuai UI baru (netral + aksen hijau). Membuka `/admin/dashboard` tanpa login diarahkan ke `/login` (peserta). Logo, "Kembali" di lupa password, dan redirect setelah reset password selalu ke login peserta. |
+| Akar | `Authenticate::redirectUsing()` dipanggil statis sebelum `Application::configure()`, lalu ditimpa bawaan Laravel (`redirectGuestsTo` → route `login`) saat app dibuat. Test `DataTerhapusTest` justru mengunci perilaku salah itu (`assertRedirect('/login')`). |
+| Fix | Pengalihan dipindah ke `$middleware->redirectGuestsTo()` / `redirectUsersTo()` (admin/* → `/admin/login`). Tombol pindah portal dihapus. Login peserta: panel foto dengan overlay netral + 3 langkah mengikuti tes. Login admin: kartu putih di tengah + label "Khusus Admin & HR", tanpa tautan daftar/peserta. Layout menerima `portal`; logo dan "Kembali" mengikuti portal (`/lupa-password?portal=admin`); reset password mengarah ke login sesuai `tipe_akun`. |
+| Verifikasi | Screenshot desktop 1440 px & HP 390 px kedua login. Test baru: `/login` tanpa tautan `/admin/login`, `/admin/login` tanpa tautan login peserta/daftar, lupa password kembali ke portal asal, tamu `/admin/dashboard` → `/admin/login`. Suite **91/91**. |
+| Pelajaran | Konfigurasi middleware Laravel 11+ wajib lewat `withMiddleware`; pemanggilan statis di luar `configure()` diam-diam ditimpa. Test yang meng-assert perilaku keliru harus diperbaiki, bukan dipertahankan. |
+| Log Keyword | login admin, login peserta, portal terpisah, pilih-portal, redirectGuestsTo, redirectUsing, lupa password portal |
+| Deploy | `npm run build` (sudah di lokal). |
+
+---
+
 ### Fix #53 — Jam aplikasi selisih 1 jam (WIB vs WITA) & aset build tertinggal dari CSS/Blade
 
 | Field | Detail |

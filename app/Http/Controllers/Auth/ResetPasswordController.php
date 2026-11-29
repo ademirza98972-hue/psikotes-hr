@@ -48,8 +48,11 @@ class ResetPasswordController extends Controller
         );
 
         if ($status === Password::PASSWORD_RESET) {
+            // Kembali ke portal sesuai jenis akun: peserta ke /login, admin/HR ke /admin/login
+            $peserta = in_array(\App\Models\User::where('email', $request->email)->value('tipe_akun'), ['kandidat', 'karyawan'], true);
+
             return redirect()
-                ->route('login')
+                ->route($peserta ? 'login' : 'login.admin')
                 ->with('sukses', 'Password berhasil direset. Silakan login dengan password baru.');
         }
 
